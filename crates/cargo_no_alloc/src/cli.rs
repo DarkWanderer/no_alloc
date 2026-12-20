@@ -280,7 +280,9 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Parse
             value if value.starts_with("--root=") => {
                 roots.extend(parse_root_value(value.trim_start_matches("--root="))?);
             }
-            value if value.starts_with('-') => bail!("unknown checker option `{value}`"),
+            value if value.starts_with('-') => {
+                bail!("unknown checker option `{value}`; see `cargo no-alloc --help`")
+            }
             _ => break,
         }
         index += 1;
@@ -569,7 +571,11 @@ mod tests {
     fn rejects_malformed_checker_arguments() {
         assert!(parse(&["cargo-no-alloc", "--root"]).is_err());
         assert!(parse(&["cargo-no-alloc", "--root="]).is_err());
-        assert!(parse(&["cargo-no-alloc", "--unknown"]).is_err());
+        let unknown = parse(&["cargo-no-alloc", "--unknown"]).expect_err("unknown option");
+        assert!(
+            unknown.to_string().contains("cargo no-alloc --help"),
+            "{unknown}"
+        );
         assert!(parse(&["cargo-no-alloc", "--", "run"]).is_err());
         assert!(parse(&["cargo-no-alloc", "--", "build", "--target", "x"]).is_err());
         assert!(parse(&["cargo-no-alloc", "--", "build", "--target-dir=x"]).is_err());

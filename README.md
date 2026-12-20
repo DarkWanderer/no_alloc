@@ -38,8 +38,11 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(no_alloc_check)'] }
 Run the checker with Cargo arguments after `--`:
 
 ```bash
-cargo no-alloc -- build
+cargo +nightly-2026-10-31 no-alloc -- build
 ```
+
+Or set `channel = "nightly-2026-10-31"` in the project's
+`rust-toolchain.toml` and run `cargo no-alloc -- build`.
 
 Full reference: [`docs/reference/usage.md`](docs/reference/usage.md).
 

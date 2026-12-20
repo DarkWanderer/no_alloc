@@ -4,6 +4,14 @@
 // crate's own lib, so `include!` is what keeps the pin from drifting apart
 // between the two checks as it moves.
 
+/// The rustup name of the pinned toolchain, as every message prints it.
+const PINNED_TOOLCHAIN: &str = "nightly-2026-10-31";
+
+/// What a user installs: `rustc-dev` to link the driver, `rust-src` for
+/// `--build-std`/`--strict`. Not `llvm-tools-preview`: it only adds LLVM
+/// command-line tools (`llvm-cov`, ...), which the checker never runs.
+const USER_COMPONENTS: &[&str] = &["rustc-dev", "rust-src"];
+
 const EXPECTED_RELEASE: &str = "release: 1.101.0-nightly";
 const EXPECTED_COMMIT_HASH: &str = "commit-hash: 92b5b8c87";
 const EXPECTED_HOST_SUBSTR: &str = "linux";
@@ -18,8 +26,32 @@ fn is_pinned_toolchain(version: &str, host: &str) -> bool {
 
 /// Shared wording so a build-time failure (build.rs) and a run-time failure
 /// (`cargo_no_alloc::run`) read identically to whoever hits either one.
-fn toolchain_mismatch_message(version: &str) -> String {
-    format!("cargo-no-alloc requires exactly nightly-2026-10-31 on Linux; found:\n{version}")
+/// `rerun` is the `cargo` subcommand line to repeat under the pinned
+/// toolchain, which differs between installing and running the checker.
+fn toolchain_mismatch_message(version: &str, host: &str, rerun: &str) -> String {
+    let found =
+        format!("cargo-no-alloc requires exactly {PINNED_TOOLCHAIN} on Linux; found:\n{version}");
+    if !host.contains(EXPECTED_HOST_SUBSTR) {
+        return format!("{found}\nThe checker runs on Linux hosts only.");
+    }
+    format!(
+        "{found}\nInstall the pinned toolchain:\n    \
+         rustup toolchain install {PINNED_TOOLCHAIN} --component {}\n\
+         then run with it:\n    \
+         cargo +{PINNED_TOOLCHAIN} {rerun}\n\
+         or set `channel = \"{PINNED_TOOLCHAIN}\"` in the project's rust-toolchain.toml.",
+        USER_COMPONENTS.join(",")
+    )
+}
+
+// Only build.rs checks components; compiled into the lib too so its wording
+// is unit-tested.
+#[allow(dead_code)]
+fn missing_component_message(component: &str) -> String {
+    format!(
+        "{PINNED_TOOLCHAIN} is missing the {component} component; add it with:\n    \
+         rustup component add {component} --toolchain {PINNED_TOOLCHAIN}"
+    )
 }
 
 /// Runs `rustc args...` and returns its stdout. The one copy of the probe
@@ -49,7 +81,7 @@ fn rustc_stdout(rustc: &str, args: &[&str], not_utf8: &'static str) -> anyhow::R
 // `rustc` is threaded in explicitly (rather than read from the environment
 // here) so this predicate can be unit tested against a fake rustc without
 // touching process-wide env state.
-pub(crate) fn verify_pinned_toolchain(rustc: &str) -> anyhow::Result<()> {
+pub(crate) fn verify_pinned_toolchain(rustc: &str, rerun: &str) -> anyhow::Result<()> {
     use anyhow::{ensure, Context as _};
     let version = rustc_stdout(rustc, &["-vV"], "rustc version is not UTF-8")?;
     let host = version
@@ -58,7 +90,7 @@ pub(crate) fn verify_pinned_toolchain(rustc: &str) -> anyhow::Result<()> {
         .context("rustc did not report a host triple")?;
     ensure!(
         is_pinned_toolchain(&version, host),
-        toolchain_mismatch_message(&version)
+        toolchain_mismatch_message(&version, host, rerun)
     );
     Ok(())
 }

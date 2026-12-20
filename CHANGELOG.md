@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Setup errors now print their fix. A toolchain mismatch prints the
+  `rustup toolchain install nightly-2026-10-31 --component rustc-dev,rust-src`
+  and `cargo +nightly-2026-10-31 no-alloc ...` commands; a missing component
+  at install prints the `rustup component add` command; an unknown checker
+  option points to `cargo no-alloc --help`; the `RUSTC_WRAPPER` refusal says
+  to unset the variable for the run.
+- Documented that users need only the `rustc-dev` and `rust-src` components;
+  `llvm-tools-preview` is for contributors' coverage runs.
+
+### Fixed
+
+- The README quick start failed in a crate that does not pin the nightly; it
+  now runs `cargo +nightly-2026-10-31 no-alloc -- build`.
+
 ## [0.3.0] - 2026-11-01
 
 ### Changed
