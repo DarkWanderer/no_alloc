@@ -21,32 +21,32 @@ note: via `std::ptr::drop_glue::<Holder> - shim(Some(Holder))`
   6 | }
     | ^
 note: via `std::ptr::drop_glue::<std::string::String> - shim(Some(std::string::String))`
-   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:844:1
+   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:853:1
     |
-844 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
-845 | | where
-846 | |     T: [const] Destruct,
+853 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
+854 | | where
+855 | |     T: [const] Destruct,
     | |________________________^
 note: via `std::ptr::drop_glue::<std::vec::Vec<u8>> - shim(Some(std::vec::Vec<u8>))`
-   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:844:1
+   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:853:1
     |
-844 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
-845 | | where
-846 | |     T: [const] Destruct,
+853 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
+854 | | where
+855 | |     T: [const] Destruct,
     | |________________________^
 note: via `std::ptr::drop_glue::<alloc::raw_vec::RawVec<u8>> - shim(Some(alloc::raw_vec::RawVec<u8>))`
-   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:844:1
+   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:853:1
     |
-844 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
-845 | | where
-846 | |     T: [const] Destruct,
+853 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
+854 | | where
+855 | |     T: [const] Destruct,
     | |________________________^
 note: via `<alloc::raw_vec::RawVec<u8> as std::ops::Drop>::drop`
-   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:844:1
+   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:853:1
     |
-844 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
-845 | | where
-846 | |     T: [const] Destruct,
+853 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
+854 | | where
+855 | |     T: [const] Destruct,
     | |________________________^
 note: via `alloc::raw_vec::RawVecInner::deallocate`
    --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/raw_vec/mod.rs:443:18

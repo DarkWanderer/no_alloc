@@ -15,9 +15,9 @@ note: via `<(i32, std::string::String) as std::clone::Clone>::clone - shim((i32,
  14 |     value.clone()
     |     ^^^^^^^^^^^^^
 note: via `<std::string::String as std::clone::Clone>::clone`
-   --> <sysroot>/lib/rustlib/src/rust/library/core/src/clone.rs:236:5
+   --> <sysroot>/lib/rustlib/src/rust/library/core/src/clone.rs:235:5
     |
-236 |     fn clone(&self) -> Self;
+235 |     fn clone(&self) -> Self;
     |     ^^^^^^^^^^^^^^^^^^^^^^^^
     = help: pass `--build-std` to rebuild the standard library with every body available to the checker
 

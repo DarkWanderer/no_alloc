@@ -1,0 +1,63 @@
+{
+  "roots": [
+    {
+      "root": "fn_addr_shim::closure_addr",
+      "instance": "closure_addr",
+      "verdict": {
+        "kind": "pass"
+      },
+      "environment": {
+        "panic_strategy": "abort",
+        "panic_paths": "out_of_scope",
+        "opt_level": "No",
+        "mir_opt_level": 1,
+        "overflow_checks": true,
+        "debug_assertions": true,
+        "target_triple": "<host>",
+        "rustc_version": "1.103.0-nightly (1e69bab43 2026-12-19)",
+        "all_crates": false,
+        "build_std": false
+      }
+    },
+    {
+      "root": "fn_addr_shim::fn_item_addr",
+      "instance": "fn_item_addr",
+      "verdict": {
+        "kind": "pass"
+      },
+      "environment": {
+        "panic_strategy": "abort",
+        "panic_paths": "out_of_scope",
+        "opt_level": "No",
+        "mir_opt_level": 1,
+        "overflow_checks": true,
+        "debug_assertions": true,
+        "target_triple": "<host>",
+        "rustc_version": "1.103.0-nightly (1e69bab43 2026-12-19)",
+        "all_crates": false,
+        "build_std": false
+      }
+    },
+    {
+      "root": "fn_addr_shim::fn_ptr_addr",
+      "instance": "fn_ptr_addr",
+      "verdict": {
+        "kind": "pass"
+      },
+      "environment": {
+        "panic_strategy": "abort",
+        "panic_paths": "out_of_scope",
+        "opt_level": "No",
+        "mir_opt_level": 1,
+        "overflow_checks": true,
+        "debug_assertions": true,
+        "target_triple": "<host>",
+        "rustc_version": "1.103.0-nightly (1e69bab43 2026-12-19)",
+        "all_crates": false,
+        "build_std": false
+      }
+    }
+  ],
+  "panic_strategy": "abort",
+  "schema_version": 3
+}

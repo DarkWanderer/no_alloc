@@ -18,23 +18,23 @@ note: via `std::boxed::Box::<[u32; 1]>::new_uninit`
  17 |     vec![3]
     |     ^^^^^^^
 note: via `std::boxed::box_new_uninit`
-   --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/boxed.rs:402:33
+   --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/boxed.rs:401:33
     |
-402 |         unsafe { mem::transmute(box_new_uninit(<T as SizedTypeProperties>::LAYOUT)) }
+401 |         unsafe { mem::transmute(box_new_uninit(<T as SizedTypeProperties>::LAYOUT)) }
     |                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `std::alloc::Global::alloc_impl_runtime`
-   --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/alloc.rs:457:9
+   --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/alloc.rs:459:9
     |
-457 | /         core::intrinsics::const_eval_select(
-458 | |             (layout, zeroed),
-459 | |             Global::alloc_impl_const,
-460 | |             Global::alloc_impl_runtime,
-461 | |         )
+459 | /         core::intrinsics::const_eval_select(
+460 | |             (layout, zeroed),
+461 | |             Global::alloc_impl_const,
+462 | |             Global::alloc_impl_runtime,
+463 | |         )
     | |_________^
 note: via `alloc::alloc::__rust_alloc_zeroed`
-   --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/alloc.rs:323:9
+   --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/alloc.rs:325:9
     |
-323 |         __rust_alloc_zeroed(layout.size(), layout.alignment())
+325 |         __rust_alloc_zeroed(layout.size(), layout.alignment())
     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 warning: `not_instantiated_partial` (bin "not_instantiated_partial") generated 1 warning

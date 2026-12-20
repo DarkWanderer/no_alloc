@@ -252,7 +252,7 @@ mod tests {
         let fake_rustc = directory.join("rustc");
         std::fs::write(
             &fake_rustc,
-            "#!/bin/sh\nprintf 'release: 1.101.0-nightly\\ncommit-hash: 92b5b8c87\\nhost: x86_64-unknown-linux-gnu\\n'\n",
+            "#!/bin/sh\nprintf 'release: 1.103.0-nightly\\ncommit-hash: 1e69bab43\\nhost: x86_64-unknown-linux-gnu\\n'\n",
         )?;
         let mut permissions = std::fs::metadata(&fake_rustc)?.permissions();
         permissions.set_mode(0o755);
@@ -276,7 +276,7 @@ mod tests {
         let fake_rustc = directory.join("rustc");
         std::fs::write(
             &fake_rustc,
-            "#!/bin/sh\nprintf 'release: 1.101.0-nightly\\ncommit-hash: 92b5b8c87\\nhost: x86_64-unknown-linux-gnu\\n'\n",
+            "#!/bin/sh\nprintf 'release: 1.103.0-nightly\\ncommit-hash: 1e69bab43\\nhost: x86_64-unknown-linux-gnu\\n'\n",
         )?;
         let mut permissions = std::fs::metadata(&fake_rustc)?.permissions();
         permissions.set_mode(0o755);
@@ -314,7 +314,7 @@ mod tests {
 
         let error = verify_pinned_toolchain(&fake_rustc.to_string_lossy(), RERUN_CHECKER)
             .expect_err("mismatched toolchain must be rejected");
-        assert!(error.to_string().contains("nightly-2026-10-31"));
+        assert!(error.to_string().contains("nightly-2026-12-20"));
         std::fs::remove_dir_all(directory)?;
         Ok(())
     }
@@ -331,12 +331,12 @@ mod tests {
         assert!(message.contains("rustc 1.100.0"), "{message}");
         assert!(
             message.contains(
-                "rustup toolchain install nightly-2026-10-31 --component rustc-dev,rust-src\n"
+                "rustup toolchain install nightly-2026-12-20 --component rustc-dev,rust-src\n"
             ),
             "{message}"
         );
         assert!(
-            message.contains("cargo +nightly-2026-10-31 no-alloc ..."),
+            message.contains("cargo +nightly-2026-12-20 no-alloc ..."),
             "{message}"
         );
         assert!(message.contains("rust-toolchain.toml"), "{message}");
@@ -360,8 +360,8 @@ mod tests {
     fn a_missing_component_names_the_rustup_command() {
         assert_eq!(
             missing_component_message("rustc-dev"),
-            "nightly-2026-10-31 is missing the rustc-dev component; add it with:\n    \
-             rustup component add rustc-dev --toolchain nightly-2026-10-31"
+            "nightly-2026-12-20 is missing the rustc-dev component; add it with:\n    \
+             rustup component add rustc-dev --toolchain nightly-2026-12-20"
         );
     }
 

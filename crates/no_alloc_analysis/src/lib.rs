@@ -1,7 +1,7 @@
 //! rustc-internals analysis: root collection, the allocator leaf predicate,
 //! and mono-graph traversal.
 //!
-//! Requires `nightly-2026-10-31` and `rustc_private`. The user-facing entry
+//! Requires `nightly-2026-12-20` and `rustc_private`. The user-facing entry
 //! point is the `cargo-no-alloc` crate.
 #![feature(rustc_private)]
 

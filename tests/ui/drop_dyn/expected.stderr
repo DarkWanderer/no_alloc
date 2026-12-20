@@ -10,16 +10,16 @@ note: via `std::ptr::drop_glue::<std::boxed::Box<dyn Greet>> - shim(Some(std::bo
   15 | }
      | ^
 note: via `<std::boxed::Box<dyn Greet> as std::ops::Drop>::drop`
-    --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:844:1
+    --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:853:1
      |
- 844 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
- 845 | | where
- 846 | |     T: [const] Destruct,
+ 853 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
+ 854 | | where
+ 855 | |     T: [const] Destruct,
      | |________________________^
 note: via `<std::alloc::Global as std::alloc::Allocator>::deallocate`
-    --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/boxed.rs:2142:17
+    --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/boxed.rs:2157:17
      |
-2142 |                 self.1.deallocate(From::from(ptr.cast()), layout);
+2157 |                 self.1.deallocate(From::from(ptr.cast()), layout);
      |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `alloc::alloc::__rust_dealloc`
     --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/alloc.rs:205:14

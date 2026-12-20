@@ -16,7 +16,7 @@
 //! the intrinsic table, so a root that catches a panic still rejects.
 //!
 //! Each entry asserts one fact about the pinned sysroot
-//! (`nightly-2026-10-31`), checked by reading its source: **every path
+//! (`nightly-2026-12-20`), checked by reading its source: **every path
 //! through this function ends in a panic.** Not "it is `#[cold]`", not "it
 //! returns `!`" — `process::abort`, `process::exit` and
 //! `alloc::alloc::handle_alloc_error` all diverge without being panics, and
@@ -101,7 +101,7 @@ pub fn is_panic_entry_point(defining_path: &str) -> bool {
 /// `panic_default_msg`, `unreachable_default_msg`, `unimplemented_default_msg`
 /// and `todo_default_msg` are what the argument-less `panic!()`,
 /// `unreachable!()`, `unimplemented!()` and `todo!()` expand to as of
-/// `nightly-2026-10-31` (`core/src/panicking.rs`); each body is a single tail
+/// `nightly-2026-12-20` (`core/src/panicking.rs`); each body is a single tail
 /// call `panic("...")`, an entry already in this table, so every path ends in
 /// a panic. They have no exported MIR, so without an entry the walk rejects.
 fn is_core_panicking(path: &str) -> bool {

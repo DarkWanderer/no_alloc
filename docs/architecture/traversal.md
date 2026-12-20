@@ -94,7 +94,8 @@ models it lowers to `__tls_get_addr` with no MIR callee. A
 MIR names. The rule does not mirror the offset condition under which codegen
 takes that path; any such projection rejects, recorded as pending so an
 allocator violation elsewhere in the body still wins. Every other `Rvalue`
-and statement is call-free.
+and statement is call-free; `StorageAlloc`, which the MIR inliner inserts
+after every inlined call, codegens to nothing.
 
 ## Callee body classification
 
@@ -106,15 +107,15 @@ demand.
 | `InstanceKind` / `ShimKind` | Classification |
 |---|---|
 | `Item` | Traverse if MIR is available and the item is not foreign, otherwise reject. Reject an item with `linkage`/`import_linkage` attributes: the linker may bind the symbol to another definition |
-| `Intrinsic` | Classify against the intrinsic table, walking its fallback body whenever codegen may call it; reject an unlisted intrinsic |
+| `Intrinsic` | Classify against the intrinsic table, walking its fallback body whenever codegen may call it; reject an unlisted intrinsic and every backend (`#[rustc_intrinsic(llvm = ...)]`) intrinsic |
 | `LlvmIntrinsic` | Reject: no callable MIR |
 | `Virtual` | Reject: the vtable callee is not statically known |
 | `Shim(VTable)`, `Shim(Reify)`, `Shim(FnPtr)`, `Shim(ClosureOnce)` | Traverse: the body exposes its call to the call-edge classifier |
 | `Shim(DropGlue)` | Traverse for concrete types; `dyn` as above |
 | `Shim(Clone)` | Traverse: a trivial copy or the per-field clone calls |
-| `Shim(FnPtrAddr)` | Traverse: a call-free pointer cast |
+| `Shim(FnAddrAsPtr)`, `Shim(FnPtrFromPtr)` | Traverse: call-free casts (`FnAddrAsPtr` first reifies a function item or closure to a `fn` pointer) |
 | `Shim(ThreadLocal)` | Reject: TLS access can lower to a runtime call with no MIR callee |
-| `Shim(ConstructCoroutineInClosure)`, `Shim(FutureDropPoll)`, `Shim(AsyncDropGlue)`, `Shim(AsyncDropGlueCtor)` | Reject: not audited |
+| `Shim(ConstructCoroutineInClosure)`, `Shim(FutureDropPoll)`, `Shim(AsyncDropGlue)`, `Shim(AsyncDropGlueCtor)`, `Shim(FnStaticInstance)`, `Shim(FnStaticAsPtr)` | Reject: not audited |
 
 Every shim arm was checked against `rustc_mir_transform::shim::make_shim` on
 the pinned nightly.
@@ -145,8 +146,8 @@ lowering contains no call into Rust code; they are terminal.
 - It is an allowlist and a soundness surface: each entry asserts that the
   compiler's lowering cannot reach the allocator or emit a Rust call. An
   unlisted intrinsic rejects, named, so a new one rejects until classified.
-- Entries match `ty::IntrinsicDef::name`, the compiler's own dispatch key,
-  not a linker symbol.
+- Entries match the name in `ty::IntrinsicDef::name` (`Intrinsic::Rustc`),
+  the compiler's own dispatch key, not a linker symbol.
 - Never listed: intrinsics that run a caller-supplied function
   (`catch_unwind`, `const_eval_select`, `contract_check_requires`,
   `contract_check_ensures`, `autodiff`, `offload`). Not audited, so absent:
@@ -174,7 +175,7 @@ body when the backend has no arm for it, and `typed_swap_nonoverlapping`
 (`mem::swap`) is deliberately lowered that way for a non-SSA type when
 optimizing. The traversal walks a listed intrinsic's fallback body whenever
 rustc's mono collector would emit it: a fallback exists and the backend has
-not declared the intrinsic in `replaced_intrinsics`, unless
+not declared the intrinsic in `replaced_rustc_intrinsics`, unless
 `-Zforce-intrinsic-fallback` is set.
 
 The one per-instantiation choice in `codegen_intrinsic_call`, swapping in

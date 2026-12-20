@@ -3,7 +3,7 @@
 ## Toolchain
 
 The checker and its rustc-internals crates (`rustc_middle`, `rustc_interface`,
-...) are pinned to `nightly-2026-10-31` in `rust-toolchain.toml`, and the
+...) are pinned to `nightly-2026-12-20` in `rust-toolchain.toml`, and the
 tool is Linux-only. Do not bump the nightly casually: those crates have no
 stability guarantee across nightlies, and the driver's API usage is verified
 against this exact version. Why the analysis runs on rustc's monomorphized
@@ -11,7 +11,7 @@ instance graph: [`docs/architecture/traversal.md`](docs/architecture/traversal.m
 [`docs/architecture/design.md`](docs/architecture/design.md#packages).
 
 ```bash
-rustup toolchain install nightly-2026-10-31 --component rustc-dev,rust-src,llvm-tools-preview
+rustup toolchain install nightly-2026-12-20 --component rustc-dev,rust-src,llvm-tools-preview
 ```
 
 `no_alloc_report` and `no_alloc_check` have no `rustc_private` dependency
