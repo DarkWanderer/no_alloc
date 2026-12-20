@@ -1,4 +1,4 @@
-fn main() -> anyhow::Result<()> {
+fn main() -> std::process::ExitCode {
     // Same filter variable and default as the driver, so one `NO_ALLOC_LOG`
     // setting controls both halves of a run.
     tracing_subscriber::fmt()
@@ -8,5 +8,5 @@ fn main() -> anyhow::Result<()> {
                 .unwrap_or_else(|_| "off".into()),
         )
         .init();
-    cargo_no_alloc::run(std::env::args())
+    cargo_no_alloc::run(std::env::args()).into()
 }

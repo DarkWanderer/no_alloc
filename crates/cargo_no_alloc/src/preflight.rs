@@ -13,20 +13,18 @@ use crate::rustflags::{config_rustflags, AmbientRustflags, ConfigRustflags};
 use anyhow::Result;
 use std::ffi::OsString;
 
-/// How to ask Cargo about the build: the binary, the build's own arguments,
-/// and the `--config` overrides among them, which feed the same configuration
-/// the build reads and so must reach every query.
+/// How to ask Cargo about the build: the binary and the `--config` overrides
+/// among the build's arguments, which feed the same configuration the build
+/// reads and so must reach every query.
 pub(crate) struct CargoConfig<'a> {
     cargo: &'a OsString,
-    cargo_args: &'a [String],
     config_args: Vec<String>,
 }
 
 impl<'a> CargoConfig<'a> {
-    pub(crate) fn new(cargo: &'a OsString, cargo_args: &'a [String]) -> Self {
+    pub(crate) fn new(cargo: &'a OsString, cargo_args: &[String]) -> Self {
         Self {
             cargo,
-            cargo_args,
             config_args: config_override_args(cargo_args),
         }
     }
@@ -45,13 +43,15 @@ pub(crate) struct Preflight {
     pub(crate) ambient: Option<AmbientRustflags>,
 }
 
-/// Queries Cargo's configuration. `env_rustflags` is what the environment
+/// Queries Cargo's configuration. `metadata_json` is the run's
+/// [`cargo_metadata`](crate::cargo_config::cargo_metadata). `env_rustflags` is what the environment
 /// already supplied; Cargo ignores config rustflags entirely once either
 /// variable is set (even to an empty value), so then there is nothing to
 /// import. `warn` receives non-fatal findings as they are made, rather than
 /// at the end, so one printed before a later query fails is not lost.
 pub(crate) fn preflight(
     config: &CargoConfig<'_>,
+    metadata_json: &str,
     host: &str,
     env_rustflags: Option<AmbientRustflags>,
     mut warn: impl FnMut(String),
@@ -75,7 +75,7 @@ pub(crate) fn preflight(
             rejections.push(build_target_rejection(&targets));
         }
     }
-    let per_package_targets = workspace_per_package_targets(config.cargo, config.cargo_args)?;
+    let per_package_targets = workspace_per_package_targets(metadata_json)?;
     if !per_package_targets.is_empty() {
         rejections.push(per_package_target_rejection(&per_package_targets));
     }
@@ -123,7 +123,6 @@ mod tests {
             &cargo,
             format!(
                 r#"#!/bin/sh
-if [ "$1" = metadata ]; then echo '{{"packages":[],"workspace_members":[]}}'; exit 0; fi
 for last; do :; done
 case "$last" in
 {answers}
@@ -152,6 +151,7 @@ esac
         let mut warnings = Vec::new();
         let result = preflight(
             &CargoConfig::new(&cargo, &args),
+            r#"{"packages":[],"workspace_members":[]}"#,
             "x86_64-unknown-linux-gnu",
             env_rustflags,
             |warning| warnings.push(warning),

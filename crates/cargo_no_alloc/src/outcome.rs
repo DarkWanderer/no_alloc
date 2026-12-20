@@ -1,13 +1,158 @@
 //! Turning fragments into a report, tainting it when the run cannot be
-//! trusted, and saying so on stderr.
+//! trusted, saying so on stderr, and deciding how the run ends.
 
 use crate::cli::StdMode;
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{bail, Context, Result};
 use no_alloc_report::{PanicStrategy, Report, ReportFragment, Verdict};
 use std::collections::{BTreeSet, HashSet};
 use std::fs::{self, File};
 use std::path::Path;
-use std::process::ExitStatus;
+use std::process::{ExitCode, ExitStatus};
+
+/// How a run ended, as CI sees it. Each variant is exactly one exit code
+/// (docs/reference/usage.md, 'Exit codes'), so a script can tell "the code
+/// allocates" from "the tool could not run".
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    /// Checked; no findings, or findings downgraded by `--warn-only`.
+    Clean,
+    /// A root reaches the allocator, or a root was rejected.
+    Findings,
+    /// The check did not complete: usage error, refused environment or
+    /// configuration, a build that failed for another reason, or a report
+    /// that could not be read or written.
+    Incomplete,
+}
+
+impl Outcome {
+    /// The only place an outcome becomes a number.
+    pub const fn exit_code(self) -> u8 {
+        match self {
+            Self::Clean => 0,
+            Self::Findings => 1,
+            Self::Incomplete => 2,
+        }
+    }
+}
+
+impl From<Outcome> for ExitCode {
+    fn from(outcome: Outcome) -> Self {
+        Self::from(outcome.exit_code())
+    }
+}
+
+/// How a run that reached the report ended, with what the summary line
+/// needs to say about it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Finish {
+    Clean,
+    Findings,
+    /// Cargo failed for a reason other than the driver's own findings.
+    BuildFailed(ExitStatus),
+    MixedSysroot,
+}
+
+impl Finish {
+    pub(crate) fn outcome(self) -> Outcome {
+        match self {
+            Self::Clean => Outcome::Clean,
+            Self::Findings => Outcome::Findings,
+            Self::BuildFailed(_) | Self::MixedSysroot => Outcome::Incomplete,
+        }
+    }
+}
+
+/// Root instances with a `Violation` or `Rejected` verdict: the only thing
+/// the driver turns into a compile error (outside `--warn-only`).
+fn failing_instances(report: &Report) -> usize {
+    report
+        .roots
+        .iter()
+        .filter(|root| {
+            matches!(
+                root.verdict,
+                Verdict::Violation { .. } | Verdict::Rejected { .. }
+            )
+        })
+        .count()
+}
+
+/// Decides the finish from the merged report *before* any taint is added,
+/// so the wrapper's own taints are not mistaken for findings.
+///
+/// A failed Cargo run is attributed to findings only when the driver had a
+/// failing verdict to stop the build on, which it does only outside
+/// `--warn-only`. Anything else (a compile error, a failing build script or
+/// test, a link error) left the check unfinished, even when other roots
+/// already have verdicts: a build that failed for another reason must never
+/// read as "no findings".
+pub(crate) fn classify(
+    report: &Report,
+    cargo_status: ExitStatus,
+    mixed_sysroot: bool,
+    warn_only: bool,
+) -> Finish {
+    if mixed_sysroot {
+        Finish::MixedSysroot
+    } else if !cargo_status.success() {
+        if !warn_only && failing_instances(report) > 0 {
+            Finish::Findings
+        } else {
+            Finish::BuildFailed(cargo_status)
+        }
+    } else if warn_only || report.is_success() {
+        Finish::Clean
+    } else {
+        Finish::Findings
+    }
+}
+
+/// The counts the summary line states, taken before any taint so a taint is
+/// not counted as a finding.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Tally {
+    /// Failing root instances plus rejected root selections.
+    findings: usize,
+    /// Root instances that received a verdict.
+    checked: usize,
+}
+
+impl Tally {
+    pub(crate) fn of(report: &Report) -> Self {
+        Self {
+            findings: failing_instances(report) + report.selection_errors.len(),
+            checked: report
+                .roots
+                .iter()
+                .filter(|root| !matches!(root.verdict, Verdict::NotInstantiated))
+                .count(),
+        }
+    }
+}
+
+/// The last line of every run that produced a report.
+pub(crate) fn summary_line(finish: Finish, tally: Tally, report_path: &Path) -> String {
+    let Tally { findings, checked } = tally;
+    let counts = format!("{findings} finding(s) in {checked} checked root instance(s)");
+    let path = report_path.display();
+    match finish {
+        Finish::Clean | Finish::Findings => format!("no_alloc: {counts}; report: {path}"),
+        Finish::BuildFailed(status) => format!(
+            "no_alloc: check incomplete, Cargo exited with {status}; {counts}; report: {path}"
+        ),
+        Finish::MixedSysroot => format!(
+            "no_alloc: check incomplete, mixed-sysroot panic strategy; {counts}; report: {path}"
+        ),
+    }
+}
+
+/// The last line of a run refused after it recorded the refusal.
+pub(crate) fn refused_summary_line(report_path: &Path) -> String {
+    format!(
+        "no_alloc: check incomplete, run refused; report: {}",
+        report_path.display()
+    )
+}
 
 // Printed unconditionally (not just under --warn-only) because a clean exit
 // with zero roots checked is not a passing result, just an unverified one —
@@ -172,20 +317,32 @@ pub(crate) fn refuse_configuration(report_path: &Path, rejections: Vec<String>) 
     bail!("this build's configuration cannot be checked faithfully; nothing was built");
 }
 
-/// Everything after the build: taint, record, report, and decide the exit.
+/// Printed as the run's error, after the report is written, when a mixed
+/// sysroot is detected.
+const MIXED_SYSROOT_ERROR: &str = "this build compiled with `-Cpanic=immediate-abort` \
+against the precompiled standard library, which carries its own panic runtime — so the \
+report's verdicts would claim panic paths that lower to `abort` when std's do not. Pass \
+`--strict`, which applies the strategy to both halves, or `--build-std` if you are setting \
+the strategy yourself (see docs/architecture/guarantees.md)";
+
+/// Everything after the build: classify, taint, record, report, and return
+/// the outcome.
 ///
-/// The order is load-bearing. `taint_report_for_failed_build` only adds its
-/// line if the report still `is_success()`, so it must run after the mixed
-/// sysroot taint; both go in before the write, so the file and the exit
-/// status agree; and the write precedes every `bail` so the evidence survives
-/// a failure, `--warn-only` or not.
+/// The order is load-bearing. `classify` and the tally read the report
+/// before any taint, so a taint is never counted as a finding.
+/// `taint_report_for_failed_build` only adds its line if the report still
+/// `is_success()`, so it must run after the mixed sysroot taint; both go in
+/// before the write, so the file and the exit code agree; and the write
+/// precedes the stderr summary so the path it names exists.
 pub(crate) fn finalize(
     mut report: Report,
     report_path: &Path,
     cargo_status: ExitStatus,
     mixed_sysroot: bool,
     warn_only: bool,
-) -> Result<()> {
+) -> Result<Outcome> {
+    let finish = classify(&report, cargo_status, mixed_sysroot, warn_only);
+    let tally = Tally::of(&report);
     // The pre-flight guard reads the environment, and the strategy can also
     // arrive from the manifest (`cargo-features = ["panic-immediate-abort"]`
     // plus a profile), `config.toml`, or `--profile`. The mixed-sysroot check
@@ -193,71 +350,50 @@ pub(crate) fn finalize(
     // used, so a mixed configuration is caught however it was selected.
     //
     // Recorded into `selection_errors` before the report is written, not
-    // just raised as a hard error afterward: `Report::is_success()` would
-    // otherwise say `true` for a persisted `report.json` whose roots all
-    // passed, even though those verdicts were produced against a sysroot
-    // that was never rebuilt to match. A tool reading the file directly
-    // (rather than this process's own exit code) needs the taint to be
-    // in the artifact, not only on stderr.
+    // just reported on stderr: `Report::is_success()` would otherwise say
+    // `true` for a persisted `report.json` whose roots all passed, even
+    // though those verdicts were produced against a sysroot that was never
+    // rebuilt to match. A tool reading the file directly (rather than this
+    // process's own exit code) needs the taint to be in the artifact.
     taint_report_for_mixed_sysroot(&mut report, mixed_sysroot);
     taint_report_for_failed_build(&mut report, cargo_status.success());
-    // Persisted like the taints above, but as a warning: the exit status
-    // stays 0 (a workspace may legitimately have no markers), yet a reader of
+    // Persisted like the taints above, but as a warning: the exit code stays
+    // 0 (a workspace may legitimately have no markers), yet a reader of
     // `report.json` alone must not take `roots: []`, or a list of roots that
-    // were never instantiated, for a verified pass.
-    if !report.checked_an_instance() {
+    // were never instantiated, for a verified pass. Skipped when Cargo
+    // failed: the failure already explains the missing roots, and the
+    // warning's guesses would point the user away from it.
+    let zero_roots = !report.checked_an_instance() && cargo_status.success();
+    if zero_roots {
         report.warnings.push(ZERO_ROOTS_WARNING.to_owned());
     }
     report
         .write_to_file(report_path)
         .context("failed to write final report.json")?;
-    print_summary(&report, warn_only);
-    // The report is written first (above), so the evidence survives this
-    // failure regardless of `--warn-only` — a mixed sysroot invalidates the
-    // very mechanism `--warn-only` relies on to interpret results, so unlike
-    // an ordinary finding it is never downgraded to a warning.
-    ensure!(
-        !mixed_sysroot,
-        "this build compiled with `-Cpanic=immediate-abort` against the precompiled standard \
-         library, which carries its own panic runtime — so the report's verdicts would claim \
-         panic paths that lower to `abort` when std's do not. Pass `--strict`, which \
-         applies the strategy to both halves, or `--build-std` if you are setting the \
-         strategy yourself (see docs/architecture/guarantees.md)"
-    );
-    if !cargo_status.success() {
-        bail!("Cargo exited with {cargo_status}");
-    }
-    if !warn_only && !report.is_success() {
-        bail!("no_alloc check failed");
-    }
-    Ok(())
-}
-
-/// What the user sees on stderr once the report is on disk: each selection
-/// error, the count line, and the zero-roots warning.
-pub(crate) fn print_summary(report: &Report, warn_only: bool) {
+    // Only a clean finish can carry selection errors that `--warn-only`
+    // downgraded; every other finish fails on them.
+    let severity = if finish == Finish::Clean {
+        "warning"
+    } else {
+        "error"
+    };
     for error in &report.selection_errors {
-        eprintln!("{}: {error}", if warn_only { "warning" } else { "error" });
+        eprintln!("{severity}: {error}");
     }
-    let failures = report
-        .roots
-        .iter()
-        .filter(|root| !matches!(root.verdict, Verdict::Pass | Verdict::NotInstantiated))
-        .count();
-    // Counts instances with a verdict so this line agrees with the
-    // "checked 0 root instances" warning for a not-instantiated-only run.
-    let checked = report
-        .roots
-        .iter()
-        .filter(|root| !matches!(root.verdict, Verdict::NotInstantiated))
-        .count();
-    eprintln!("no_alloc: checked {checked} root instance(s), {failures} finding(s)");
     // No verdict at all (0 roots, or only `not_instantiated` ones) is a
     // silent-pass hazard, not a clean pass: it exits 0 and looks identical to
     // "everything checked out" unless called out here.
-    if !report.checked_an_instance() {
+    if zero_roots {
         eprintln!("warning: {ZERO_ROOTS_WARNING}");
     }
+    // A mixed sysroot invalidates the very mechanism `--warn-only` relies on
+    // to interpret results, so unlike an ordinary finding it is never
+    // downgraded to a warning.
+    if finish == Finish::MixedSysroot {
+        eprintln!("error: {MIXED_SYSROOT_ERROR}");
+    }
+    eprintln!("{}", summary_line(finish, tally, report_path));
+    Ok(finish.outcome())
 }
 
 #[cfg(test)]
@@ -505,42 +641,180 @@ mod tests {
         }
     }
 
-    /// Runs `finalize` and returns its result with the report it persisted.
+    /// Runs `finalize` and returns its outcome with the report it persisted.
     fn finalize_in_temp(
         label: &str,
         report: Report,
         cargo_exit: i32,
         mixed_sysroot: bool,
         warn_only: bool,
-    ) -> Result<(Result<()>, Report)> {
+    ) -> Result<(Outcome, Report)> {
         let directory = std::env::temp_dir().join(format!(
             "cargo_no_alloc_finalize_{}_{label}",
             std::process::id()
         ));
         let path = directory.join("target/no-alloc/report.json");
-        let result = finalize(report, &path, status(cargo_exit), mixed_sysroot, warn_only);
+        let outcome = finalize(report, &path, status(cargo_exit), mixed_sysroot, warn_only)?;
         let persisted = serde_json::from_reader(File::open(&path)?)?;
         fs::remove_dir_all(directory)?;
-        Ok((result, persisted))
+        Ok((outcome, persisted))
+    }
+
+    /// `passing_report` with its one root turned into a violation.
+    fn violating_report() -> Report {
+        let mut report = passing_report();
+        report.roots[0].verdict = Verdict::Violation { chain: Vec::new() };
+        report
+    }
+
+    #[test]
+    fn each_outcome_is_exactly_one_exit_code() {
+        assert_eq!(Outcome::Clean.exit_code(), 0);
+        assert_eq!(Outcome::Findings.exit_code(), 1);
+        assert_eq!(Outcome::Incomplete.exit_code(), 2);
+    }
+
+    #[test]
+    fn findings_are_findings_whether_or_not_the_driver_stopped_cargo() {
+        // The driver turns a failing verdict into a compile error, so Cargo
+        // fails on findings alone; that must not read as "could not run".
+        for cargo_exit in [0, 101] {
+            let finish = classify(&violating_report(), status(cargo_exit), false, false);
+            assert_eq!(finish, Finish::Findings, "cargo exit {cargo_exit}");
+            assert_eq!(finish.outcome(), Outcome::Findings);
+        }
+        // A rejected root selection is a finding too; Cargo still succeeds.
+        let rejected = Report {
+            selection_errors: vec!["requested root `x` is an async fn".into()],
+            ..Report::default()
+        };
+        assert_eq!(
+            classify(&rejected, status(0), false, false),
+            Finish::Findings
+        );
+    }
+
+    #[test]
+    fn a_build_that_failed_for_another_reason_never_reads_as_clean_or_findings() {
+        // A plain compile error: no fragment, so nothing was checked.
+        assert_eq!(
+            classify(&Report::default(), status(101), false, false),
+            Finish::BuildFailed(status(101))
+        );
+        // Passing verdicts from the crates that did compile do not make it
+        // a pass.
+        assert_eq!(
+            classify(&passing_report(), status(101), false, false).outcome(),
+            Outcome::Incomplete
+        );
+        // Under `--warn-only` the driver never stops the build, so a failed
+        // build is not explained by findings even when some exist.
+        assert_eq!(
+            classify(&violating_report(), status(101), false, true),
+            Finish::BuildFailed(status(101))
+        );
+        // A requested root that matched nothing because its crate never
+        // compiled is not a finding either: the driver does not fail on it.
+        let unmatched = Report {
+            selection_errors: vec!["requested root `x` did not match".into()],
+            ..Report::default()
+        };
+        assert_eq!(
+            classify(&unmatched, status(101), false, false).outcome(),
+            Outcome::Incomplete
+        );
+    }
+
+    #[test]
+    fn warn_only_downgrades_findings_but_never_a_mixed_sysroot() {
+        assert_eq!(
+            classify(&violating_report(), status(0), false, true),
+            Finish::Clean
+        );
+        assert_eq!(
+            classify(&passing_report(), status(0), false, false),
+            Finish::Clean
+        );
+        for warn_only in [false, true] {
+            assert_eq!(
+                classify(&passing_report(), status(0), true, warn_only),
+                Finish::MixedSysroot
+            );
+        }
+        assert_eq!(Finish::MixedSysroot.outcome(), Outcome::Incomplete);
+    }
+
+    #[test]
+    fn the_summary_line_states_counts_path_and_why_a_check_is_incomplete() {
+        let path = Path::new("/w/target/no-alloc/report.json");
+        let mut report = violating_report();
+        report.roots.push(passing_report().roots[0].clone());
+        report.roots.push(RootVerdict {
+            verdict: Verdict::NotInstantiated,
+            environment: None,
+            ..passing_report().roots[0].clone()
+        });
+        report.selection_errors.push("rejected".into());
+        let tally = Tally::of(&report);
+        assert_eq!(
+            summary_line(Finish::Findings, tally, path),
+            "no_alloc: 2 finding(s) in 2 checked root instance(s); \
+             report: /w/target/no-alloc/report.json"
+        );
+        assert_eq!(
+            summary_line(Finish::Clean, Tally::of(&Report::default()), path),
+            "no_alloc: 0 finding(s) in 0 checked root instance(s); \
+             report: /w/target/no-alloc/report.json"
+        );
+        let failed = summary_line(Finish::BuildFailed(status(101)), tally, path);
+        assert!(
+            failed.starts_with("no_alloc: check incomplete, Cargo exited with exit status: 101;"),
+            "{failed}"
+        );
+        assert!(
+            failed.ends_with("; report: /w/target/no-alloc/report.json"),
+            "{failed}"
+        );
+        let mixed = summary_line(Finish::MixedSysroot, tally, path);
+        assert!(mixed.contains("check incomplete"), "{mixed}");
+        assert!(refused_summary_line(path).ends_with("; report: /w/target/no-alloc/report.json"));
+    }
+
+    #[test]
+    fn the_tally_does_not_count_a_taint_as_a_finding() {
+        let mut report = passing_report();
+        let before = Tally::of(&report);
+        taint_report_for_failed_build(&mut report, false);
+        assert_eq!(before.findings, 0);
+        assert_ne!(Tally::of(&report), before, "the taint is a selection error");
     }
 
     #[test]
     fn finalize_passes_a_clean_run_and_persists_it() -> Result<()> {
-        let (result, persisted) = finalize_in_temp("clean", passing_report(), 0, false, false)?;
-        result?;
+        let (outcome, persisted) = finalize_in_temp("clean", passing_report(), 0, false, false)?;
+        assert_eq!(outcome, Outcome::Clean);
         assert!(persisted.is_success());
         assert!(persisted.warnings.is_empty());
         Ok(())
     }
 
     #[test]
-    fn finalize_persists_a_failed_build_before_failing_on_it() -> Result<()> {
-        let (result, persisted) =
+    fn finalize_persists_a_failed_build_as_incomplete() -> Result<()> {
+        let (outcome, persisted) =
             finalize_in_temp("cargo_failed", passing_report(), 101, false, true)?;
         // Even `--warn-only` cannot excuse a build that did not finish.
-        let error = result.err().context("a failed build must fail the run")?;
-        assert!(error.to_string().contains("Cargo exited"), "{error}");
+        assert_eq!(outcome, Outcome::Incomplete);
         assert!(!persisted.is_success());
+        Ok(())
+    }
+
+    #[test]
+    fn finalize_reports_findings_that_stopped_the_build_as_findings() -> Result<()> {
+        let (outcome, persisted) =
+            finalize_in_temp("findings", violating_report(), 101, false, false)?;
+        assert_eq!(outcome, Outcome::Findings);
+        // Already failing, so the failed-build taint adds nothing.
+        assert!(persisted.selection_errors.is_empty(), "{persisted:?}");
         Ok(())
     }
 
@@ -548,12 +822,8 @@ mod tests {
     fn finalize_taints_in_order_so_a_mixed_sysroot_is_not_double_counted() -> Result<()> {
         // Both the build and the sysroot are bad: the first taint already
         // makes the report a failure, so the second must stay silent.
-        let (result, persisted) = finalize_in_temp("mixed", passing_report(), 101, true, true)?;
-        let error = result.err().context("a mixed sysroot must fail the run")?;
-        assert!(
-            error.to_string().contains("precompiled standard"),
-            "{error}"
-        );
+        let (outcome, persisted) = finalize_in_temp("mixed", passing_report(), 101, true, true)?;
+        assert_eq!(outcome, Outcome::Incomplete);
         assert_eq!(persisted.selection_errors.len(), 1, "{persisted:?}");
         assert!(persisted.selection_errors[0].contains("immediate-abort"));
         Ok(())
@@ -561,11 +831,21 @@ mod tests {
 
     #[test]
     fn finalize_records_a_zero_root_run_as_a_warning_not_a_failure() -> Result<()> {
-        let (result, persisted) =
+        let (outcome, persisted) =
             finalize_in_temp("zero_roots", Report::default(), 0, false, false)?;
-        result?;
+        assert_eq!(outcome, Outcome::Clean);
         assert!(persisted.is_success());
         assert_eq!(persisted.warnings, [ZERO_ROOTS_WARNING]);
+        Ok(())
+    }
+
+    #[test]
+    fn finalize_omits_the_zero_root_warning_when_cargo_failed() -> Result<()> {
+        let (outcome, persisted) =
+            finalize_in_temp("zero_roots_failed", Report::default(), 101, false, false)?;
+        assert_eq!(outcome, Outcome::Incomplete);
+        assert!(persisted.warnings.is_empty(), "{persisted:?}");
+        assert!(!persisted.is_success());
         Ok(())
     }
 
@@ -576,11 +856,11 @@ mod tests {
             ..passing_report()
         };
         let (strict, persisted) = finalize_in_temp("strict", failing(), 0, false, false)?;
-        assert!(strict.is_err());
+        assert_eq!(strict, Outcome::Findings);
         assert!(!persisted.is_success());
         let (lenient, persisted) = finalize_in_temp("lenient", failing(), 0, false, true)?;
-        lenient?;
-        // The file still says what happened; only the exit status relents.
+        assert_eq!(lenient, Outcome::Clean);
+        // The file still says what happened; only the exit code relents.
         assert!(!persisted.is_success());
         Ok(())
     }
