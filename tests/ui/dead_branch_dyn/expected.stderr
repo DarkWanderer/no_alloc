@@ -1,15 +1,10 @@
-error: no_alloc: this function has an unresolved call (no statically available MIR body for this callee)
+error: no_alloc: this function has an unresolved call (dynamic dispatch through `dyn Greet`: which implementation runs is not known statically)
   --> src/main.rs:12:1
    |
 12 | fn root(take_dyn_branch: bool) -> i32 {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |
-note: via `root`
-  --> src/main.rs:12:1
-   |
-12 | fn root(take_dyn_branch: bool) -> i32 {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-note: via `<dyn Greet as Greet>::greet - virtual#3`
+note: via `<dyn Greet as Greet>::greet`
   --> src/main.rs:15:16
    |
 15 |         return obj.greet();

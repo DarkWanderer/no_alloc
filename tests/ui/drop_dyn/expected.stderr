@@ -4,11 +4,6 @@ error: no_alloc: this function may reach the global allocator
   13 | fn root(value: Box<dyn Greet>) {
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      |
-note: via `root`
-    --> src/main.rs:13:1
-     |
-  13 | fn root(value: Box<dyn Greet>) {
-     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `std::ptr::drop_glue::<std::boxed::Box<dyn Greet>> - shim(Some(std::boxed::Box<dyn Greet>))`
     --> src/main.rs:15:1
      |

@@ -30,6 +30,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The forced `cargo clean` runs with `--quiet`, so `Removed N files` is no
   longer printed on every run.
 - The zero-roots warning is no longer printed or recorded when Cargo failed.
+- Diagnostics name what the user wrote. A `dyn` call reports "dynamic
+  dispatch through `dyn Trait`" and the chain hides the `virtual#N` slot; a
+  call into an `extern` function says so; a call into a precompiled
+  standard-library function with no body suggests `--build-std`. A
+  rejection at a function-pointer call, inline assembly, thread-local access,
+  `dyn` drop or assertion gets a note at that statement. The chain no longer
+  repeats the root as its first note; a generic root gets an
+  `in instantiation` note instead. `report.json` reasons and chains are
+  unchanged.
+- Each marked generic root that no crate in the build instantiated is named
+  in a `warning:` on stderr and in the report's `warnings`, not only when no
+  root at all was checked.
+- `#[no_alloc]` rejects a second marker on the same item with its own error,
+  on stable and under the checker, instead of the checker build failing on a
+  duplicate internal attribute. A duplicate spelled through a renamed import
+  is caught only under the checker.
 
 ### Fixed
 

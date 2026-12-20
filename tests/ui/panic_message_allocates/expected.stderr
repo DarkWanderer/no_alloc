@@ -4,11 +4,6 @@ error: no_alloc: this function may reach the global allocator
   9 | fn root(value: u32) -> u32 {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
-note: via `root`
-   --> src/main.rs:9:1
-    |
-  9 | fn root(value: u32) -> u32 {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `<std::string::String as std::convert::From<&str>>::from`
    --> src/main.rs:11:23
     |

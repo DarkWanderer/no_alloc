@@ -1,0 +1,7 @@
+{
+  "roots": [],
+  "selection_errors": [
+    "Cargo did not complete the build, so some roots may never have been checked"
+  ],
+  "schema_version": 3
+}

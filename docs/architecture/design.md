@@ -110,8 +110,8 @@ deterministically, removes duplicates and superseded `NotInstantiated`
 entries, validates every requested root across the complete build, and
 atomically writes `target/no-alloc/report.json`. Concurrent compiler processes
 never share an output filename. A top-level `warnings` list (omitted when
-empty, merged as a sorted union) records non-failing conditions such as a run
-that checked zero roots.
+empty, merged as a sorted union) records non-failing conditions: a run that
+checked zero roots, and each `NotInstantiated` root left after merging.
 Report write failures are operational errors even under `--warn-only`.
 
 ### Why roots are discovered at mono sites

@@ -4,11 +4,6 @@ error: no_alloc: this function has an unresolved call (`assert_zero_valid::<&u8>
  17 | fn not_zeroable() -> usize {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
-note: via `not_zeroable`
-   --> src/main.rs:17:1
-    |
- 17 | fn not_zeroable() -> usize {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `std::mem::zeroed::<&u8>`
    --> src/main.rs:21:35
     |

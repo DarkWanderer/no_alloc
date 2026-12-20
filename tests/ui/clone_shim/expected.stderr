@@ -1,14 +1,9 @@
-error: no_alloc: this function has an unresolved call (no statically available MIR body for this callee)
+error: no_alloc: this function has an unresolved call (the precompiled `alloc` ships no body for this callee, so it cannot be followed)
    --> src/main.rs:18:1
     |
  18 | fn root(pair: &(i32, String)) -> (i32, String) {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
-note: via `root`
-   --> src/main.rs:18:1
-    |
- 18 | fn root(pair: &(i32, String)) -> (i32, String) {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `clone_it::<(i32, std::string::String)>`
    --> src/main.rs:19:5
     |
@@ -24,5 +19,6 @@ note: via `<std::string::String as std::clone::Clone>::clone`
     |
 236 |     fn clone(&self) -> Self;
     |     ^^^^^^^^^^^^^^^^^^^^^^^^
+    = help: pass `--build-std` to rebuild the standard library with every body available to the checker
 
 error: could not compile `clone_shim` (bin "clone_shim") due to 1 previous error

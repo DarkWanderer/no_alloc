@@ -14,11 +14,11 @@ error: no_alloc: this function has an unresolved call (inline assembly can call 
 4 | fn root() -> i32 {
   | ^^^^^^^^^^^^^^^^
   |
-note: via `root`
- --> src/main.rs:4:1
+note: inline assembly here
+ --> src/main.rs:7:9
   |
-4 | fn root() -> i32 {
-  | ^^^^^^^^^^^^^^^^
+7 |         asm!("mov {0}, 5", out(reg) x);
+  |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 warning: `inline_asm_reject` (bin "inline_asm_reject") generated 1 warning
 error: could not compile `inline_asm_reject` (bin "inline_asm_reject") due to 1 previous error; 1 warning emitted

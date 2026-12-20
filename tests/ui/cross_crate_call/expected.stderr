@@ -4,11 +4,6 @@ error: no_alloc: this function may reach the global allocator
  11 | fn root_allocates() -> usize {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
-note: via `root_allocates`
-   --> app/src/main.rs:11:1
-    |
- 11 | fn root_allocates() -> usize {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `call_dep::allocates`
    --> app/src/main.rs:12:5
     |

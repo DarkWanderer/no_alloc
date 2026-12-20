@@ -1,14 +1,9 @@
-error: no_alloc: this function has an unresolved call (no statically available MIR body for this callee)
+error: no_alloc: this function has an unresolved call (the precompiled `core` ships no body for this callee, so it cannot be followed)
     --> app/build.rs:16:1
      |
   16 | fn shared_swap(a: &mut [u64; 16], b: &mut [u64; 16]) {
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      |
-note: via `shared_swap`
-    --> app/build.rs:16:1
-     |
-  16 | fn shared_swap(a: &mut [u64; 16], b: &mut [u64; 16]) {
-     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `upstream_opt_dep::swap_generic::<[u64; 16]>`
     --> app/build.rs:17:5
      |

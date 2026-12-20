@@ -15,11 +15,6 @@ error: no_alloc: this function may reach the global allocator
   4 | fn root(h: Holder) {
     | ^^^^^^^^^^^^^^^^^^
     |
-note: via `root`
-   --> src/main.rs:4:1
-    |
-  4 | fn root(h: Holder) {
-    | ^^^^^^^^^^^^^^^^^^
 note: via `std::ptr::drop_glue::<Holder> - shim(Some(Holder))`
    --> src/main.rs:6:1
     |

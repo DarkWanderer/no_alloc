@@ -380,11 +380,11 @@ pub(crate) fn finalize(
     for error in &report.selection_errors {
         eprintln!("{severity}: {error}");
     }
-    // No verdict at all (0 roots, or only `not_instantiated` ones) is a
-    // silent-pass hazard, not a clean pass: it exits 0 and looks identical to
-    // "everything checked out" unless called out here.
-    if zero_roots {
-        eprintln!("warning: {ZERO_ROOTS_WARNING}");
+    // Every persisted warning, the zero-roots one included (pushed above
+    // only when Cargo succeeded): each is a silent-pass hazard that exits 0
+    // and looks identical to "everything checked out" unless called out here.
+    for warning in &report.warnings {
+        eprintln!("warning: {warning}");
     }
     // A mixed sysroot invalidates the very mechanism `--warn-only` relies on
     // to interpret results, so unlike an ordinary finding it is never

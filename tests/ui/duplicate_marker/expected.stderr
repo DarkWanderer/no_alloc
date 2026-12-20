@@ -1,0 +1,16 @@
+error: #[no_alloc] is applied more than once to this item; remove the duplicate
+  --> src/main.rs:11:1
+   |
+11 | #[no_alloc_check::no_alloc]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: #[no_alloc] is applied more than once to this item; remove the duplicate
+  --> src/main.rs:16:1
+   |
+16 | #[no_alloc_check::no_alloc]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: this error originates in the attribute macro `no_alloc_check::no_alloc` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: could not compile `duplicate_marker` (bin "duplicate_marker") due to 2 previous errors
+error: Cargo did not complete the build, so some roots may never have been checked

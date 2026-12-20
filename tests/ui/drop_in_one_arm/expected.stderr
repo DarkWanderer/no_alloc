@@ -4,11 +4,6 @@ error: no_alloc: this function may reach the global allocator
   2 | fn root(take_branch: bool) -> i32 {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
-note: via `root`
-   --> src/main.rs:2:1
-    |
-  2 | fn root(take_branch: bool) -> i32 {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `std::vec::Vec::<i32>::push`
    --> src/main.rs:5:9
     |

@@ -4,11 +4,6 @@ error: no_alloc: this function may reach the global allocator
   5 | fn root(x: u8) -> u8 {
     | ^^^^^^^^^^^^^^^^^^^^
     |
-note: via `root`
-   --> src/main.rs:5:1
-    |
-  5 | fn root(x: u8) -> u8 {
-    | ^^^^^^^^^^^^^^^^^^^^
 note: via `std::boxed::Box::<u8>::new`
    --> src/main.rs:8:21
     |

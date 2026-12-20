@@ -78,9 +78,9 @@ pub struct Frame {
     /// `std::boxed::Box::<i32>::new`. Kept alongside `def_path` because the
     /// analysis is per-instantiation (see docs/architecture/traversal.md, 'Why per instance,
     /// not per definition'): a chain over a generic function needs the concrete
-    /// type arguments to be meaningful, and this is exactly what the stderr
-    /// `via `{instance}`` notes already render, so the JSON and the diagnostic
-    /// agree.
+    /// type arguments to be meaningful. The stderr `via `{instance}`` notes
+    /// render the same string, minus a `virtual#N` slot
+    /// (`human_instance`), so the JSON and the diagnostic agree.
     pub instance: String,
     /// Rendered span, e.g. `src/lib.rs:12:5`; tests may normalize it to `None`.
     pub span: Option<String>,
@@ -146,9 +146,10 @@ pub struct Report {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub selection_errors: Vec<String>,
     /// Conditions that leave the run's exit status alone but that a reader
-    /// of the persisted file must not mistake for a clean pass — today, a
-    /// run that checked no root at all (`roots: []` is vacuously a success,
-    /// see `is_success`). Unlike `selection_errors` these never fail the
+    /// of the persisted file must not mistake for a clean pass: a run that
+    /// checked no root at all (`roots: []` is vacuously a success, see
+    /// `is_success`), and each marked generic root left `NotInstantiated`
+    /// after merging. Unlike `selection_errors` these never fail the
     /// report. Absent when empty, so reports written before the field
     /// existed still deserialize and clean reports are byte-identical; that
     /// additive, skipped-when-empty shape is why the schema version is not
@@ -265,6 +266,16 @@ impl Report {
         merged.roots.retain(|root| {
             !matches!(root.verdict, Verdict::NotInstantiated) || !instantiated.contains(&root.root)
         });
+        // Only after the retain above: a generic root instantiated in a
+        // downstream crate is reported `NotInstantiated` by its defining crate
+        // on every ordinary build, and must not warn.
+        merged.warnings.extend(
+            merged
+                .roots
+                .iter()
+                .filter(|root| matches!(root.verdict, Verdict::NotInstantiated))
+                .map(|root| crate::not_instantiated_warning(&root.root)),
+        );
         merged.selection_errors.sort();
         merged.selection_errors.dedup();
         merged.warnings.sort();
@@ -389,6 +400,37 @@ mod tests {
         };
         let merged = Report::merge([with("b"), with("a"), with("b")]);
         assert_eq!(merged.warnings, ["a", "b"]);
+    }
+
+    #[test]
+    fn merge_warns_for_each_root_no_fragment_instantiated() {
+        let not_instantiated = |root: &str| RootVerdict {
+            root: root.into(),
+            instance: root.into(),
+            verdict: Verdict::NotInstantiated,
+            environment: None,
+        };
+        let defining = Report {
+            roots: vec![
+                not_instantiated("dep::shared"),
+                not_instantiated("dep::unused"),
+            ],
+            ..Report::default()
+        };
+        let downstream = Report {
+            roots: vec![checked_root(
+                "dep::shared",
+                "dep::shared::<u8>",
+                Verdict::Pass,
+            )],
+            ..Report::default()
+        };
+        let merged = Report::merge([defining, downstream]);
+        assert_eq!(
+            merged.warnings,
+            [crate::not_instantiated_warning("dep::unused")]
+        );
+        assert!(merged.is_success());
     }
 
     #[test]

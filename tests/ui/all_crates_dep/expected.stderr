@@ -4,11 +4,6 @@ error: no_alloc: this function may reach the global allocator
  11 | pub fn dep_allocates() -> usize {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
-note: via `dep_allocates`
-   --> src/lib.rs:11:1
-    |
- 11 | pub fn dep_allocates() -> usize {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `std::boxed::Box::<usize>::new`
    --> src/lib.rs:12:6
     |

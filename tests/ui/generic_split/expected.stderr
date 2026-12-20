@@ -4,11 +4,7 @@ error: no_alloc: this function may reach the global allocator
  20 | fn root<K: MaybeAlloc>() -> i32 {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
-note: via `root::<AllocKind>`
-   --> src/main.rs:20:1
-    |
- 20 | fn root<K: MaybeAlloc>() -> i32 {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: in instantiation `root::<AllocKind>`
 note: via `<AllocKind as MaybeAlloc>::get`
    --> src/main.rs:21:5
     |

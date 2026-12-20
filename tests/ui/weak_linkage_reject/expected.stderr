@@ -4,11 +4,6 @@ error: no_alloc: this function has an unresolved call (callee has explicit linka
 12 | fn root() -> usize {
    | ^^^^^^^^^^^^^^^^^^
    |
-note: via `root`
-  --> src/main.rs:12:1
-   |
-12 | fn root() -> usize {
-   | ^^^^^^^^^^^^^^^^^^
 note: via `hook`
   --> src/main.rs:13:5
    |
