@@ -4,11 +4,7 @@ error: no_alloc: this function may reach the global allocator
   2 | pub fn process<T: Default>() -> usize {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
-note: via `shared_dep::process::<u32>`
-   --> dep/src/lib.rs:2:1
-    |
-  2 | pub fn process<T: Default>() -> usize {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: in instantiation `shared_dep::process::<u32>`
 note: via `std::boxed::box_new_uninit`
    --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/boxed.rs:402:33
     |

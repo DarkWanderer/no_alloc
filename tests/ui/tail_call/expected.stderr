@@ -13,11 +13,6 @@ error: no_alloc: this function may reach the global allocator
  18 | fn root() -> i32 {
     | ^^^^^^^^^^^^^^^^
     |
-note: via `root`
-   --> src/main.rs:18:1
-    |
- 18 | fn root() -> i32 {
-    | ^^^^^^^^^^^^^^^^
 note: via `helper`
    --> src/main.rs:19:5
     |

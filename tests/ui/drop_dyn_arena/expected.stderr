@@ -4,11 +4,6 @@ error: no_alloc: this function has an unresolved call (drop through a vtable: th
  29 | fn root(value: *mut dyn Greet) {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
-note: via `root`
-   --> src/main.rs:29:1
-    |
- 29 | fn root(value: *mut dyn Greet) {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `std::ptr::drop_in_place::<dyn Greet>`
    --> src/main.rs:31:9
     |
@@ -19,5 +14,12 @@ note: via `std::ptr::drop_glue::<dyn Greet> - shim(Some(dyn Greet))`
     |
 839 |     unsafe { drop_glue(&mut *to_drop) }
     |              ^^^^^^^^^^^^^^^^^^^^^^^^
+note: `dyn` value dropped here
+   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:844:1
+    |
+844 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
+845 | | where
+846 | |     T: [const] Destruct,
+    | |________________________^
 
 error: could not compile `drop_dyn_arena` (bin "drop_dyn_arena") due to 1 previous error

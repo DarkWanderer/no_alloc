@@ -4,11 +4,6 @@ error: no_alloc: this function has an unresolved call (intrinsic `catch_unwind` 
 13 | fn root(data: *mut u8) -> bool {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |
-note: via `root`
-  --> src/main.rs:13:1
-   |
-13 | fn root(data: *mut u8) -> bool {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `std::intrinsics::catch_unwind::<u8> - intrinsic`
   --> src/main.rs:14:14
    |

@@ -1,0 +1,11 @@
+error: #[no_alloc] is applied more than once to this item; remove the duplicate
+ --> tests/expand/fail/duplicate_rejected.rs:2:1
+  |
+2 | #[no_alloc_check::no_alloc]
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: #[no_alloc] is applied more than once to this item; remove the duplicate
+  --> tests/expand/fail/duplicate_rejected.rs:11:5
+   |
+11 |     #[::no_alloc_check::no_alloc]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -4,23 +4,18 @@ error: no_alloc: this function has an unresolved call (assertion may invoke the 
 27 | fn host_index(values: &[u32], index: usize) -> u32 {
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    |
-note: via `host_index`
-  --> build.rs:27:1
+note: assertion here
+  --> build.rs:28:5
    |
-27 | fn host_index(values: &[u32], index: usize) -> u32 {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+28 |     values[index]
+   |     ^^^^^^^^^^^^^
 
-error: no_alloc: this function has an unresolved call (no statically available MIR body for this callee)
+error: no_alloc: this function has an unresolved call (the precompiled `core` ships no body for this callee, so it cannot be followed)
     --> build.rs:32:1
      |
   32 | fn host_swap_large(a: &mut [u64; 16], b: &mut [u64; 16]) {
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      |
-note: via `host_swap_large`
-    --> build.rs:32:1
-     |
-  32 | fn host_swap_large(a: &mut [u64; 16], b: &mut [u64; 16]) {
-     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `std::mem::swap::<[u64; 16]>`
     --> build.rs:33:5
      |
@@ -72,17 +67,12 @@ note: via `std::rt::panic_fmt`
 1356 |             panic!("is_aligned_to: align is not a power-of-two");
      |             ---------------------------------------------------- in this macro invocation
 
-error: no_alloc: this function has an unresolved call (no statically available MIR body for this callee)
+error: no_alloc: this function has an unresolved call (the precompiled `core` ships no body for this callee, so it cannot be followed)
     --> build.rs:22:1
      |
   22 | fn host_unwrap(values: &[u32], index: usize) -> u32 {
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
      |
-note: via `host_unwrap`
-    --> build.rs:22:1
-     |
-  22 | fn host_unwrap(values: &[u32], index: usize) -> u32 {
-     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `std::option::Option::<&u32>::unwrap`
     --> build.rs:23:6
      |

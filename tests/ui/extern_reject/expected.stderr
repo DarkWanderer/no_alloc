@@ -1,14 +1,9 @@
-error: no_alloc: this function has an unresolved call (no statically available MIR body for this callee)
+error: no_alloc: this function has an unresolved call (call to a foreign (`extern`) function, which has no Rust body to check)
  --> src/main.rs:6:1
   |
 6 | fn root() -> i32 {
   | ^^^^^^^^^^^^^^^^
   |
-note: via `root`
- --> src/main.rs:6:1
-  |
-6 | fn root() -> i32 {
-  | ^^^^^^^^^^^^^^^^
 note: via `abs`
  --> src/main.rs:7:14
   |

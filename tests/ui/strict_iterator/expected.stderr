@@ -4,11 +4,6 @@ error: no_alloc: this function has an unresolved call (callee is a function poin
   67 | fn sorted(buf: &mut [u32]) {
      | ^^^^^^^^^^^^^^^^^^^^^^^^^^
      |
-note: via `sorted`
-    --> src/main.rs:67:1
-     |
-  67 | fn sorted(buf: &mut [u32]) {
-     | ^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `core::slice::<impl [u32]>::sort_unstable`
     --> src/main.rs:68:5
      |
@@ -34,5 +29,10 @@ note: via `core::slice::sort::unstable::quicksort::partition::<u32, {closure@cor
      |
   52 |                 let num_lt = partition(v, pivot_pos, &mut |a, b| !is_less(b, a));
      |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: called through a function pointer here
+    --> <sysroot>/lib/rustlib/src/rust/library/core/src/slice/sort/unstable/quicksort.rs:124:18
+     |
+ 124 |     let num_lt = (const { inst_partition::<T, F>() })(v_without_pivot, pivot, is_less);
+     |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error: could not compile `strict_iterator` (bin "strict_iterator") due to 1 previous error

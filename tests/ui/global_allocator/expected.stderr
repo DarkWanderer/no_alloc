@@ -4,11 +4,6 @@ error: no_alloc: this function may reach the global allocator
  17 | fn root() -> i32 {
     | ^^^^^^^^^^^^^^^^
     |
-note: via `root`
-   --> src/main.rs:17:1
-    |
- 17 | fn root() -> i32 {
-    | ^^^^^^^^^^^^^^^^
 note: via `std::boxed::Box::<i32>::new`
    --> src/main.rs:18:6
     |

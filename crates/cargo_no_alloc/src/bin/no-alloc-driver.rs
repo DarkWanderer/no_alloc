@@ -115,7 +115,12 @@ impl Callbacks for NoAllocCallbacks {
                     checked_an_instance = true;
                     let checked =
                         no_alloc_analysis::traversal::check_instance(tcx, instance, panic_paths);
-                    if no_alloc_analysis::diagnostics::emit(tcx, &checked, warn_only) {
+                    if no_alloc_analysis::diagnostics::emit(
+                        tcx,
+                        &checked,
+                        warn_only,
+                        env_flag("NO_ALLOC_BUILD_STD"),
+                    ) {
                         any_hard_error = true;
                     }
                     report.roots.push(no_alloc_analysis::boundary::root_verdict(

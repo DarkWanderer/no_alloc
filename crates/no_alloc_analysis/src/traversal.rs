@@ -60,13 +60,14 @@ use rustc_middle::ty::{self, Instance, InstanceKind, ShimKind, TyCtxt};
 use rustc_span::Span;
 use std::collections::HashSet;
 
-/// A checked root instance: the stable, JSON-able `Verdict` plus the raw
-/// `Span`s backing its chain (`Verdict::Frame::span` is already a rendered
-/// string — a real diagnostic needs the `Span` itself, which
-/// `no_alloc_report` can't depend on rustc to hold).
+/// A checked root instance: the stable, JSON-able `Verdict` plus the
+/// finding it was rendered from (`Verdict::Frame::span` is already a rendered
+/// string — a real diagnostic needs the `Span` and the `RejectReason`
+/// themselves, which `no_alloc_report` can't depend on rustc to hold).
+/// `finding` is `None` exactly when `verdict` is `Pass`.
 pub struct Checked<'tcx> {
     pub verdict: Verdict,
-    pub chain_spans: Vec<(Instance<'tcx>, Span)>,
+    pub finding: Option<Finding<'tcx>>,
 }
 
 pub fn check_instance<'tcx>(
@@ -79,25 +80,18 @@ pub fn check_instance<'tcx>(
     let root_local = tcx.should_codegen_locally(root);
     let root_span = tcx.def_span(root.def_id());
     let walk = Walk { tcx, panic_paths };
-    match visit(walk, root, root_local, root_span, &mut visited, &mut stack) {
-        None => Checked {
-            verdict: Verdict::Pass,
-            chain_spans: Vec::new(),
+    let finding = visit(walk, root, root_local, root_span, &mut visited, &mut stack);
+    let verdict = match &finding {
+        None => Verdict::Pass,
+        Some(Finding::Violation(chain)) => Verdict::Violation {
+            chain: to_frames(tcx, chain),
         },
-        Some(Finding::Violation(chain)) => Checked {
-            verdict: Verdict::Violation {
-                chain: to_frames(tcx, &chain),
-            },
-            chain_spans: chain,
+        Some(Finding::Rejected { chain, reason, .. }) => Verdict::Rejected {
+            chain: to_frames(tcx, chain),
+            reason: reason.to_string(),
         },
-        Some(Finding::Rejected(chain, reason)) => Checked {
-            verdict: Verdict::Rejected {
-                chain: to_frames(tcx, &chain),
-                reason: reason.to_string(),
-            },
-            chain_spans: chain,
-        },
-    }
+    };
+    Checked { verdict, finding }
 }
 
 /// Chains are materialized (cloned from `stack`) the instant a finding is
@@ -105,9 +99,26 @@ pub fn check_instance<'tcx>(
 /// what makes "keep searching after a rejection, in case a violation turns
 /// up elsewhere" safe: the stack keeps changing as the search continues,
 /// but an already-captured `Finding` doesn't.
-enum Finding<'tcx> {
+pub enum Finding<'tcx> {
     Violation(Vec<(Instance<'tcx>, Span)>),
-    Rejected(Vec<(Instance<'tcx>, Span)>, RejectReason),
+    Rejected {
+        chain: Vec<(Instance<'tcx>, Span)>,
+        reason: RejectReason,
+        /// Where in the last frame's body an unresolved edge sits; `None`
+        /// when the rejection is the last frame itself (a callee without a
+        /// walkable body), whose entry span is already the call site.
+        site: Option<Span>,
+    },
+}
+
+impl<'tcx> Finding<'tcx> {
+    fn rejected(chain: &[(Instance<'tcx>, Span)], reason: RejectReason) -> Self {
+        Finding::Rejected {
+            chain: chain.to_vec(),
+            reason,
+            site: None,
+        }
+    }
 }
 
 /// What stays fixed for one root's walk. Copied into every recursive call so
@@ -127,8 +138,9 @@ enum Edge<'tcx> {
     /// call/drop site in the current instance's body).
     Resolved(Instance<'tcx>, Span),
     /// No statically available callee body — reject, don't assume
-    /// (docs/architecture/traversal.md, 'Why unresolved edges reject').
-    Unresolved(RejectReason),
+    /// (docs/architecture/traversal.md, 'Why unresolved edges reject'). The
+    /// span is the statement or terminator, for the diagnostic only.
+    Unresolved(RejectReason, Span),
 }
 
 /// Returns `None` if `instance`'s whole reachable subtree passed (or was
@@ -202,16 +214,16 @@ fn visit<'tcx>(
                     None => None,
                 }
             }
-            Some(intrinsic) => Some(Finding::Rejected(
-                stack.clone(),
+            Some(intrinsic) => Some(Finding::rejected(
+                stack,
                 RejectReason::IntrinsicNotInTable {
                     name: intrinsic.name.to_string(),
                 },
             )),
             // `InstanceKind::Intrinsic` without an `IntrinsicDef` shouldn't
             // happen; reject rather than guess if it ever does.
-            None => Some(Finding::Rejected(
-                stack.clone(),
+            None => Some(Finding::rejected(
+                stack,
                 RejectReason::UnidentifiableIntrinsic,
             )),
         };
@@ -221,7 +233,7 @@ fn visit<'tcx>(
     let body = match resolve_body(tcx, instance) {
         Ok(body) => body,
         Err(reason) => {
-            let finding = Finding::Rejected(stack.clone(), reason);
+            let finding = Finding::rejected(stack, reason);
             stack.pop();
             return Some(finding);
         }
@@ -236,7 +248,7 @@ fn visit<'tcx>(
     // Recorded as a rejection, not returned, so a real allocator violation
     // elsewhere in this body still takes priority.
     if let Some(reason) = extern_tail_projection(tcx, instance, typing_env, body) {
-        pending_reject = Some(Finding::Rejected(stack.clone(), reason));
+        pending_reject = Some(Finding::rejected(stack, reason));
     }
 
     for bb in body.basic_blocks.iter() {
@@ -273,15 +285,19 @@ fn visit<'tcx>(
                             stack.pop();
                             return Some(Finding::Violation(chain));
                         }
-                        Some(finding @ Finding::Rejected(..)) => {
+                        Some(finding @ Finding::Rejected { .. }) => {
                             pending_reject.get_or_insert(finding);
                         }
                         None => {}
                     }
                 }
-                Edge::Unresolved(reason) => {
+                Edge::Unresolved(reason, site) => {
                     if pending_reject.is_none() {
-                        pending_reject = Some(Finding::Rejected(stack.clone(), reason));
+                        pending_reject = Some(Finding::Rejected {
+                            chain: stack.clone(),
+                            reason,
+                            site: Some(site),
+                        });
                     }
                 }
             }
@@ -406,8 +422,8 @@ fn classify_validity_assertion<'tcx>(
     if holds {
         return None;
     }
-    Some(Finding::Rejected(
-        stack.to_vec(),
+    Some(Finding::rejected(
+        stack,
         RejectReason::ValidityAssertionFails {
             intrinsic: intrinsic.name.to_string(),
             ty: ty.to_string(),
@@ -571,9 +587,10 @@ fn classify_statements<'tcx>(statements: &[rustc_middle::mir::Statement<'tcx>]) 
         .iter()
         .filter_map(|statement| match &statement.kind {
             StatementKind::Assign(assign) => match assign.1 {
-                Rvalue::ThreadLocalRef(_) => {
-                    Some(Edge::Unresolved(RejectReason::ThreadLocalAccess))
-                }
+                Rvalue::ThreadLocalRef(_) => Some(Edge::Unresolved(
+                    RejectReason::ThreadLocalAccess,
+                    statement.source_info.span,
+                )),
                 Rvalue::Use(..)
                 | Rvalue::Repeat(..)
                 | Rvalue::Ref(..)
@@ -635,15 +652,19 @@ fn classify_terminator<'tcx>(
                 ty::FnDef(def_id, args) => match args.no_bound_vars() {
                     Some(args) => match Instance::try_resolve(tcx, typing_env, def_id, args) {
                         Ok(Some(callee)) => edges.push(Edge::Resolved(callee, term_span)),
-                        Ok(None) | Err(_) => {
-                            edges.push(Edge::Unresolved(RejectReason::CalleeUnresolved {
+                        Ok(None) | Err(_) => edges.push(Edge::Unresolved(
+                            RejectReason::CalleeUnresolved {
                                 path: tcx.def_path_str(def_id),
-                            }))
-                        }
+                            },
+                            term_span,
+                        )),
                     },
-                    None => edges.push(Edge::Unresolved(RejectReason::CalleeHasBoundVars {
-                        path: tcx.def_path_str(def_id),
-                    })),
+                    None => edges.push(Edge::Unresolved(
+                        RejectReason::CalleeHasBoundVars {
+                            path: tcx.def_path_str(def_id),
+                        },
+                        term_span,
+                    )),
                 },
                 // A genuine `fn` pointer: the type names a signature, not a
                 // body. `dyn` dispatch usually resolves via `try_resolve` to
@@ -652,7 +673,10 @@ fn classify_terminator<'tcx>(
                 // through the two different guards. Rejection here is
                 // deliberately not path-sensitive: this fires even inside a
                 // branch that can provably never execute.
-                _ => edges.push(Edge::Unresolved(RejectReason::FunctionPointerCallee)),
+                _ => edges.push(Edge::Unresolved(
+                    RejectReason::FunctionPointerCallee,
+                    term_span,
+                )),
             }
         }
         TerminatorKind::Drop { place, .. } => {
@@ -680,7 +704,7 @@ fn classify_terminator<'tcx>(
                 // `Drop::drop` is not statically known here, so reject —
                 // this also catches the shim's residual `Drop`, since it
                 // has the same `dyn` place type and takes this same arm.
-                edges.push(Edge::Unresolved(RejectReason::DropThroughVtable));
+                edges.push(Edge::Unresolved(RejectReason::DropThroughVtable, term_span));
             } else if ty.needs_drop(tcx, typing_env) {
                 edges.push(Edge::Resolved(
                     Instance::resolve_drop_glue(tcx, ty),
@@ -691,7 +715,7 @@ fn classify_terminator<'tcx>(
             }
         }
         TerminatorKind::InlineAsm { .. } => {
-            edges.push(Edge::Unresolved(RejectReason::InlineAsm));
+            edges.push(Edge::Unresolved(RejectReason::InlineAsm, term_span));
         }
         // A failing assertion is a panic by construction, under every
         // strategy, so with panic paths out of scope there is nothing to
@@ -702,7 +726,9 @@ fn classify_terminator<'tcx>(
         // Exhaustive over the panic strategy so a new one must be classified
         // here instead of falling into the scope-exclusion carve-out.
         TerminatorKind::Assert { msg, .. } => match panic_strategy(tcx) {
-            PanicStrategy::Unwind => edges.push(Edge::Unresolved(RejectReason::AssertUnderUnwind)),
+            PanicStrategy::Unwind => {
+                edges.push(Edge::Unresolved(RejectReason::AssertUnderUnwind, term_span))
+            }
             // Under immediate-abort there is no carve-out (docs/architecture/traversal.md,
             // 'Terminator classification'): codegen lowers a failing assertion
             // to a call to a core panic lang item, and that call is followed
@@ -720,9 +746,10 @@ fn classify_terminator<'tcx>(
         TerminatorKind::CoroutineDrop
         | TerminatorKind::Yield { .. }
         | TerminatorKind::FalseEdge { .. }
-        | TerminatorKind::FalseUnwind { .. } => {
-            edges.push(Edge::Unresolved(RejectReason::PreLoweringTerminator))
-        }
+        | TerminatorKind::FalseUnwind { .. } => edges.push(Edge::Unresolved(
+            RejectReason::PreLoweringTerminator,
+            term_span,
+        )),
     }
 
     edges
@@ -758,9 +785,12 @@ fn assert_panic_edge<'tcx>(
     };
     match tcx.lang_items().get(lang_item) {
         Some(def_id) => Edge::Resolved(Instance::mono(tcx, def_id), span),
-        None => Edge::Unresolved(RejectReason::LangItemUndefined {
-            name: lang_item.name().to_string(),
-        }),
+        None => Edge::Unresolved(
+            RejectReason::LangItemUndefined {
+                name: lang_item.name().to_string(),
+            },
+            span,
+        ),
     }
 }
 

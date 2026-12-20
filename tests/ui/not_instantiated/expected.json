@@ -9,6 +9,7 @@
     }
   ],
   "warnings": [
+    "no_alloc: generic root `uncalled_dep::uncalled_root` was never instantiated, so it was not checked; it is checked where code in the build calls it with concrete types",
     "no_alloc checked 0 root instances — nothing was analyzed. This usually means either no `#[no_alloc]` marker was reached while building, every marked generic function was never instantiated (reported `not_instantiated`), or the marker lives in a crate outside the workspace (pass --all-crates to instrument it)."
   ],
   "schema_version": 3

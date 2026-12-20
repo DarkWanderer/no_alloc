@@ -4,11 +4,6 @@ error: no_alloc: this function may reach the global allocator
  33 | fn via_function_name(flag: bool) -> u32 {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
-note: via `via_function_name`
-   --> src/main.rs:33:1
-    |
- 33 | fn via_function_name(flag: bool) -> u32 {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `unwrap_failed`
    --> src/main.rs:35:9
     |
@@ -45,11 +40,6 @@ error: no_alloc: this function may reach the global allocator
  25 | fn via_module_path(flag: bool) -> u32 {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
     |
-note: via `via_module_path`
-   --> src/main.rs:25:1
-    |
- 25 | fn via_module_path(flag: bool) -> u32 {
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `core::panicking::panic_fmt`
    --> src/main.rs:27:9
     |

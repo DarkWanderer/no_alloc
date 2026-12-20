@@ -4,7 +4,9 @@
 
 Setup is in the [README](../../README.md#install-and-use). The macro takes no
 arguments. It rejects async functions, trait methods without bodies, and
-non-function items, whose executable body cannot be selected soundly.
+non-function items, whose executable body cannot be selected soundly. It also
+rejects a second marker on the same item; a duplicate spelled through a
+renamed import is caught only under the checker.
 
 ## Command line
 
@@ -111,7 +113,9 @@ Cargo's target directory (the workspace's `target/` unless
 `cargo metadata`; the lock is `no-alloc.lock` beside it.
 Its `warnings` list (omitted when empty) holds conditions that leave the exit
 code at 0 but are not a verified pass: a run that checked zero roots,
-including one where every root was `not_instantiated`.
+including one where every root was `not_instantiated`, and one entry per
+marked generic root that no crate in the build instantiated. Each is also
+printed on stderr.
 
 Each checked root carries a versioned `environment` block with its typed
 panic strategy, optimization and MIR optimization levels, overflow-checks

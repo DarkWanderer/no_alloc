@@ -4,11 +4,6 @@ error: no_alloc: this function may reach the global allocator
  11 | fn root() -> *mut u8 {
     | ^^^^^^^^^^^^^^^^^^^^
     |
-note: via `root`
-   --> src/main.rs:11:1
-    |
- 11 | fn root() -> *mut u8 {
-    | ^^^^^^^^^^^^^^^^^^^^
 note: via `std::alloc::alloc`
    --> src/main.rs:12:14
     |
