@@ -106,7 +106,8 @@ impl StdMode {
         self == Self::Strict
     }
 
-    /// The analysis mode the driver is told to run in (ADR 0008).
+    /// The analysis mode the driver is told to run in (docs/guarantees.md, 'Why
+    /// panic paths are out of scope by default').
     pub(crate) fn panic_paths(self) -> PanicPaths {
         match self {
             Self::Precompiled | Self::BuildStd => PanicPaths::OutOfScope,
@@ -495,7 +496,8 @@ mod tests {
         assert!(inv.std_mode.rebuilds_std());
         assert!(!inv.std_mode.is_strict());
         assert_eq!(inv.std_mode.panic_paths(), PanicPaths::OutOfScope);
-        // The default leaves panic paths out of scope (ADR 0008).
+        // The default leaves panic paths out of scope (docs/guarantees.md, 'Why
+        // panic paths are out of scope by default').
         let inv = parse(&["cargo-no-alloc", "--", "build"])?;
         assert_eq!(inv.std_mode.panic_paths(), PanicPaths::OutOfScope);
         // Flag order must not matter: `--build-std` never downgrades.

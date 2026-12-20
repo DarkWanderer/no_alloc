@@ -6,9 +6,9 @@
 //! instead. That body is walked, so its UB-check panic path is found
 //! rather than waved through with the intrinsic.
 //!
-//! Since ADR 0008 both roots pass in the default mode: the only edge in the
-//! fallback body that the traversal can trip on is that UB-check panic, and
-//! panic paths are now out of scope. So this case no longer tells "walked"
+//! Both roots pass in the default mode: the only edge in the fallback body
+//! that the traversal can trip on is that UB-check panic, and panic paths
+//! are out of scope there. So this case no longer tells "walked"
 //! from "skipped"; `strict_host_panic_reject::host_swap_large` is where the
 //! fallback walk is still observed (a host unit under `--strict`, where the
 //! panic stays in scope and has no MIR).

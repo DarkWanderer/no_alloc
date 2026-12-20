@@ -1,7 +1,7 @@
 //! `Ord::min`/`Ord::max` for integers lower to the `integer_min` and
 //! `integer_max` intrinsics, which the backend turns into a direct
 //! `llvm.umin`/`smin`/`umax`/`smax` call. They are in the non-allocating
-//! intrinsic table (ADR 0005), so a root that only compares integers passes
+//! intrinsic table (docs/design.md), so a root that only compares integers passes
 //! in the default mode. The inherent-looking `u32::min` and `i64::max` are
 //! the same `Ord` methods, called through the trait.
 

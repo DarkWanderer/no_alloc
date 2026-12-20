@@ -2,8 +2,8 @@
 //! prove correct in isolation before it gets buried in a traversal.
 //!
 //! Checked purely via `codegen_fn_attrs` flags, never by symbol name (see
-//! ADR — no symbol-name string matching, ever). Deallocation counts: it
-//! takes the same lock as allocation.
+//! docs/design.md, 'Why unresolved edges reject': no symbol-name string
+//! matching, ever). Deallocation counts: it takes the same lock as allocation.
 //!
 //! Ordering note, confirmed at M3 against `library/alloc/src/alloc.rs`:
 //! `__rust_alloc`/`__rust_dealloc`/`__rust_realloc`/`__rust_alloc_zeroed`

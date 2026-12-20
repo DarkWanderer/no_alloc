@@ -7,7 +7,7 @@ edition = "2024"
 
 # Deliberately no `[profile.dev] panic` and no `cargo-features`: `--strict`
 # supplies its own panic strategy, so this crate stays an ordinary crate that
-# builds on stable (ADR 0002).
+# builds on stable (docs/usage.md, 'Strict mode').
 
 [dependencies]
 no_alloc_check = { path = "../../crates/no_alloc_check" }

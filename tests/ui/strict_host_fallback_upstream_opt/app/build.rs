@@ -1,4 +1,4 @@
-//! ADR 0005's per-caller rule, observed where a panic path is still in scope
+//! The intrinsic-fallback per-caller rule (docs/design.md), observed where a panic path is still in scope
 //! and still unresolvable: a host unit under `--strict`, which compiles
 //! under `unwind` against the precompiled host sysroot (see
 //! `strict_host_panic_reject`). In the default mode, and on the target under

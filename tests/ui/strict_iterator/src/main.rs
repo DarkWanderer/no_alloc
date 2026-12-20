@@ -1,13 +1,13 @@
-//! The iterator subset (ADR 0005, docs/iterators.md), with panic paths
+//! The iterator subset (docs/iterators.md), with panic paths
 //! checked. Run with `--strict`, which rebuilds std with
 //! `-Cpanic=immediate-abort`: every panic path then lowers to
 //! `intrinsics::abort`, which the non-allocating intrinsic table classifies
 //! instead of rejecting, and the slice-iterator internals become walkable all
-//! the way down — the panic table is not consulted in this mode (ADR 0008).
+//! the way down — the panic table is not consulted in this mode (docs/design.md).
 //!
 //! Note what this manifest does *not* contain: no `[profile.dev] panic`, no
 //! `cargo-features`. The checker supplies the panic strategy, so the crate
-//! stays buildable on stable (ADR 0002).
+//! stays buildable on stable (docs/usage.md, 'Strict mode').
 
 #[no_alloc_check::no_alloc]
 fn sum_loop(buf: &[f32]) -> f32 {
@@ -39,7 +39,7 @@ fn windowed(buf: &[f32]) -> f32 {
 /// the comparator arrives as a function item behind a `&mut F` reborrow and
 /// the call goes through a compiler-generated `FnMut::call_mut` shim. Both
 /// halves of that — walking a shim instance, and resolving a callee whose
-/// operand is a moved `FnDef` rather than a literal path — are ADR 0007.
+/// operand is a moved `FnDef` rather than a literal path — are in docs/design.md.
 #[no_alloc_check::no_alloc]
 fn largest(buf: &[u32]) -> u32 {
     match buf.iter().max() {
@@ -49,7 +49,7 @@ fn largest(buf: &[u32]) -> u32 {
 }
 
 /// Also the passing half of the per-instantiation validity classification
-/// (ADR 0005): the search routes through `assert_inhabited::<u32>`, which
+/// (docs/design.md): the search routes through `assert_inhabited::<u32>`, which
 /// holds, so codegen emits nothing for it and the call is terminal. The
 /// rejecting half is `tests/ui/validity_assert`.
 #[no_alloc_check::no_alloc]

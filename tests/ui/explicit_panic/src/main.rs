@@ -1,7 +1,7 @@
 //! Originally the regression fixture for F2 (soundness review): under the
 //! old default, `.unwrap()` lowered to a `Call` into `unwrap_failed`, which
 //! has no MIR in the precompiled sysroot, so it rejected even under
-//! `panic = "abort"`, where `panic_abort`'s `Assert` passed. ADR 0008 moved
+//! `panic = "abort"`, where `panic_abort`'s `Assert` passed. The default mode moved
 //! that boundary: in the default mode `core::option::unwrap_failed` is a
 //! panic entry point, so the explicit panic call and the implicit `Assert`
 //! now get the same verdict under the same profile. This case pins the

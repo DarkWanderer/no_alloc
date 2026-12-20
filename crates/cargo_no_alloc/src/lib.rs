@@ -354,7 +354,7 @@ if [ "$FAKE_CARGO_FAIL" = 1 ]; then exit 1; fi
             ensure!(get("NO_ALLOC_WARN_ONLY") == Some("1"), "{env:?}");
             ensure!(get("NO_ALLOC_ALL_CRATES") == Some("1"), "{env:?}");
             ensure!(get("NO_ALLOC_BUILD_STD") == Some("1"), "{env:?}");
-            // `--build-std` alone does not check panic paths (ADR 0008).
+            // `--build-std` alone does not check panic paths (docs/usage.md, 'Strict mode').
             ensure!(get("NO_ALLOC_STRICT") == Some("0"), "{env:?}");
             ensure!(get("NO_ALLOC_ROOTS") == Some("fake::root"), "{env:?}");
             ensure!(

@@ -11,17 +11,16 @@ cd examples/iterators
 cargo no-alloc -- build
 ```
 
-Expect 33 passes, one rejection — `sort_in_place`, which dispatches through
-a real `fn` pointer inside the sort — and one violation:
-`collects_into_vec`, which really does allocate, reported with the chain
+Expect 33 passes, one rejection (`sort_in_place`, which dispatches through
+a real `fn` pointer inside the sort) and one violation:
+`collects_into_vec`, which allocates, reported with the chain
 down to `__rust_alloc_zeroed`. Panic paths are out of scope in this mode
-([ADR 0008](../../adr/0008-panic-paths-out-of-scope-by-default.md)).
+([why](../../docs/guarantees.md#why-panic-paths-are-out-of-scope-by-default)).
 
 `cargo no-alloc --strict -- build` checks the panic paths too, by rebuilding
 the standard library with `-Cpanic=immediate-abort`, so it takes a couple of
 minutes. Measured, it gives the same 33 / 1 / 1
-([ADR 0006](../../adr/0006-immediate-abort-checking-mode.md)).
+([strict mode](../../docs/usage.md#strict-mode)).
 
-This crate's manifest is ordinary — no `cargo-features`, no
-`[profile.dev] panic`: `--strict` supplies the panic strategy for its own
-build.
+The manifest has no `cargo-features` and no `[profile.dev] panic`:
+`--strict` supplies the panic strategy for its own build.

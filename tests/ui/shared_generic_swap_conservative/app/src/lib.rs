@@ -2,12 +2,12 @@
 // desirable. With share-generics on at opt-level 0, `dep` (also opt-level 0)
 // exports `mem::swap::<[u64; 16]>`, so `should_codegen_locally` reports the
 // instance as upstream-shared and the checker walks the fallback body even
-// though `dep` lowered the swap in place. Conservative under ADR 0003.
+// though `dep` lowered the swap in place. Conservative: reject, don't assume.
 //
-// Since ADR 0008 the fallback's only rejecting edge, its UB-check panic, is
-// out of scope in the default mode, so this root now passes and the false
-// rejection is no longer visible here; the conservative walk itself is
-// unchanged.
+// The fallback's only rejecting edge, its UB-check panic, is out of scope
+// in the default mode, so this root passes and the false rejection is not
+// visible here; the conservative walk itself still happens
+// (docs/design.md, 'Intrinsic fallback bodies').
 //
 // The re-export is what links `dep` into the artifact; without it no upstream
 // instantiation is linked and this root passes.

@@ -5,11 +5,8 @@ follow them. In particular:
 
 - Soundness ("reject, don't assume"; per-instantiation verdicts; the
   intrinsic and panic tables are allowlists — never add a name to make
-  something pass): [CONTRIBUTING.md#soundness](CONTRIBUTING.md#soundness),
-  ADRs [0001](adr/0001-mono-site-analysis.md),
-  [0003](adr/0003-reject-unresolved-edges.md),
-  [0005](adr/0005-intrinsic-leaf-classification.md),
-  [0008](adr/0008-panic-paths-out-of-scope-by-default.md).
+  something pass): [CONTRIBUTING.md#soundness](CONTRIBUTING.md#soundness);
+  rationale in [docs/design.md#traversal](docs/design.md#traversal).
 - Pinned nightly and the stable-only crates:
   [CONTRIBUTING.md#toolchain](CONTRIBUTING.md#toolchain).
 - Verification commands: [CONTRIBUTING.md#build-and-test](CONTRIBUTING.md#build-and-test).

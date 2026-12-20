@@ -110,16 +110,16 @@ pub(crate) struct Aggregated {
 }
 
 /// `Report::merge`'s agreed-strategy answer is the right thing for
-/// `report.json` to state (ADR 0006) — it is silent rather than guessing
-/// when fragments disagree. It is the wrong question for this wrapper's own
-/// safety net, though: a target-specific `.cargo/config.toml` can compile
-/// the checked crate under `ImmediateAbort` while a wrapped host unit (a
-/// build script with a checked root of its own) compiles under `Unwind`,
-/// and the disagreement collapses the merged strategy to `None` — silently
-/// clearing the one signal `mixed_sysroot_panic_strategy` needs to catch
-/// exactly that case. So this is answered directly from the fragments,
-/// before merging can lose it: "did *any* verdict-bearing fragment observe
-/// `ImmediateAbort`", regardless of what the others said.
+/// `report.json` to state (docs/usage.md, 'Mixed-sysroot guards') — it is
+/// silent rather than guessing when fragments disagree. It is the wrong
+/// question for this wrapper's own safety net, though: a target-specific
+/// `.cargo/config.toml` can compile the checked crate under `ImmediateAbort`
+/// while a wrapped host unit (a build script with a checked root of its own)
+/// compiles under `Unwind`, and the disagreement collapses the merged strategy
+/// to `None` — silently clearing the one signal `mixed_sysroot_panic_strategy`
+/// needs to catch exactly that case. So this is answered directly from the
+/// fragments, before merging can lose it: "did *any* verdict-bearing fragment
+/// observe `ImmediateAbort`", regardless of what the others said.
 pub(crate) fn aggregate(fragment_dir: &Path, requested: &BTreeSet<String>) -> Result<Aggregated> {
     let mut reports = Vec::new();
     let mut matched = HashSet::new();

@@ -1,5 +1,5 @@
 //! Only what happens *inside* a panic entry point is out of scope in the
-//! default mode (ADR 0008). The message here is built in the root's own
+//! default mode (docs/guarantees.md). The message here is built in the root's own
 //! body, before `panic_fmt` is called, and building it allocates — so the
 //! root is a violation even though the allocation only happens on a path
 //! that goes on to panic. The traversal is not path-sensitive, and the
