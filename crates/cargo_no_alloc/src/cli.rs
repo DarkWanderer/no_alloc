@@ -28,7 +28,7 @@ Options:
                      included, with -Cpanic=immediate-abort so a panic
                      lowers to a bare abort() the analysis can walk to.
                      Implies --build-std; cannot be combined with `test`.
-                     See docs/guarantees.md
+                     See docs/architecture/guarantees.md
       --warn-only    Report findings on stderr without failing the build
       --root PATH    Additionally check an unannotated function by its
                      canonical path (repeatable; a value may also be a
@@ -106,7 +106,7 @@ impl StdMode {
         self == Self::Strict
     }
 
-    /// The analysis mode the driver is told to run in (docs/guarantees.md, 'Why
+    /// The analysis mode the driver is told to run in (docs/architecture/guarantees.md, 'Why
     /// panic paths are out of scope by default').
     pub(crate) fn panic_paths(self) -> PanicPaths {
         match self {
@@ -304,7 +304,7 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Parse
         !(std_mode.is_strict() && command == CargoCommand::Test),
         "`--strict` cannot be combined with `-- test`: rustc refuses to build a test harness \
          under the abort panic strategy `--strict` compiles with. Use `--strict -- build`, \
-         or `-- test` without `--strict` (see docs/guarantees.md)"
+         or `-- test` without `--strict` (see docs/architecture/guarantees.md)"
     );
     for arg in split_at_separator(&cargo).0 {
         ensure!(
@@ -496,7 +496,7 @@ mod tests {
         assert!(inv.std_mode.rebuilds_std());
         assert!(!inv.std_mode.is_strict());
         assert_eq!(inv.std_mode.panic_paths(), PanicPaths::OutOfScope);
-        // The default leaves panic paths out of scope (docs/guarantees.md, 'Why
+        // The default leaves panic paths out of scope (docs/architecture/guarantees.md, 'Why
         // panic paths are out of scope by default').
         let inv = parse(&["cargo-no-alloc", "--", "build"])?;
         assert_eq!(inv.std_mode.panic_paths(), PanicPaths::OutOfScope);

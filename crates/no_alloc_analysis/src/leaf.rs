@@ -2,7 +2,7 @@
 //! prove correct in isolation before it gets buried in a traversal.
 //!
 //! Checked purely via `codegen_fn_attrs` flags, never by symbol name (see
-//! docs/design.md, 'Why unresolved edges reject': no symbol-name string
+//! docs/architecture/traversal.md, 'Why unresolved edges reject': no symbol-name string
 //! matching, ever). Deallocation counts: it takes the same lock as allocation.
 //!
 //! Ordering note, confirmed at M3 against `library/alloc/src/alloc.rs`:

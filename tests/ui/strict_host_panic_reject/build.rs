@@ -1,4 +1,4 @@
-//! `--strict` does not consult the panic table (docs/design.md), and this is where
+//! `--strict` does not consult the panic table (docs/architecture/traversal.md), and this is where
 //! that is observable without the result being a pass. A build script is a
 //! host unit: Cargo compiles it under `unwind` against the precompiled host
 //! sysroot even when the target is rebuilt with `-Cpanic=immediate-abort`
@@ -6,9 +6,9 @@
 //! exactly as the default mode used to: `unwrap` at
 //! `core::option::unwrap_failed`, which the default mode would stop at as a
 //! panic entry point, and indexing at its `Assert`, which `--strict` still
-//! rejects under `unwind` (docs/design.md, 'Terminator classification').
+//! rejects under `unwind` (docs/architecture/traversal.md, 'Terminator classification').
 //!
-//! It is also where the intrinsic-fallback walk (docs/design.md) stays observable.
+//! It is also where the intrinsic-fallback walk (docs/architecture/traversal.md) stays observable.
 //! The only thing in `ptr::swap_nonoverlapping`, the fallback body of
 //! `typed_swap_nonoverlapping`, that the traversal can trip on is its
 //! UB-check panic path. In the default mode that path is out of scope, and

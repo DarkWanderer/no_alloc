@@ -7,7 +7,7 @@
 // The fallback's only rejecting edge, its UB-check panic, is out of scope
 // in the default mode, so this root passes and the false rejection is not
 // visible here; the conservative walk itself still happens
-// (docs/design.md, 'Intrinsic fallback bodies').
+// (docs/architecture/traversal.md, 'Intrinsic fallback bodies').
 //
 // The re-export is what links `dep` into the artifact; without it no upstream
 // instantiation is linked and this root passes.

@@ -1,4 +1,4 @@
-//! Every iterator pattern in `docs/iterators.md`, as one runnable crate.
+//! Every iterator pattern in `docs/reference/iterator-subset.md`, as one runnable crate.
 //!
 //! ```bash
 //! cargo no-alloc -- build            # panic paths out of scope
@@ -221,7 +221,7 @@ fn binary_search(buf: &[u32]) -> usize {
 // ---------------------------------------------------------------------
 // Comparison-driven adapters. Each of these reaches its callback as a
 // function item or a `&mut F` reborrow, through a `FnMut::call_mut` shim —
-// walkable because call edges resolve from the operand type (docs/design.md,
+// walkable because call edges resolve from the operand type (docs/architecture/traversal.md,
 // 'Why call edges resolve from the operand type'). `sort_in_place` is the one that still rejects,
 // on a real `fn` pointer inside the sort's partition selection.
 // ---------------------------------------------------------------------

@@ -5,11 +5,12 @@ use std::fmt;
 /// The report schema stores the rendered text (`Verdict::Rejected::reason`),
 /// and UI snapshots pin that text, so the `Display` output is part of the
 /// tool's observable contract. Keeping every reason as a variant makes the
-/// set of rejection causes enumerable in one place, rather than scattered
-/// as string literals through the traversal (docs/design.md, 'Why unresolved edges reject').
+/// set of rejection causes enumerable in one place, rather than scattered as
+/// string literals through the traversal (docs/architecture/traversal.md, 'Why
+/// unresolved edges reject').
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RejectReason {
-    /// An intrinsic whose name the audited table (docs/design.md, 'Why
+    /// An intrinsic whose name the audited table (docs/architecture/traversal.md, 'Why
     /// intrinsics are classified, not rejected') does not list.
     IntrinsicNotInTable {
         name: String,

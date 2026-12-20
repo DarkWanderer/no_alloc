@@ -341,7 +341,7 @@ fn ui_matrix() {
     assert!(failures.is_empty(), "\n\n{}\n", failures.join("\n\n"));
 }
 
-/// The zero-footprint claim (docs/design.md, 'Why a cfg-gated tool attribute'):
+/// The zero-footprint claim (docs/architecture/design.md, 'Why a cfg-gated tool attribute'):
 /// `#[no_alloc_check::no_alloc]` on stable, with no checker involved at all,
 /// must compile clean — no `feature(register_tool)` residue, no restriction on
 /// what the function actually does. Uses `direct_alloc` deliberately: a
@@ -506,7 +506,7 @@ fn rejects_check_and_forwards_test_runner_arguments() {
 
 /// Cargo builds tests under `panic=unwind` whatever the profile says, which
 /// used to reject every `Assert` and every unwrap. With panic paths out of
-/// scope by default (docs/guarantees.md, 'Why panic paths are out of scope by
+/// scope by default (docs/architecture/guarantees.md, 'Why panic paths are out of scope by
 /// default'), the test build of code that indexes, unwraps and iterates is
 /// checkable and passes like the ordinary build.
 #[test]
@@ -593,7 +593,7 @@ fn environment_interfaces_encoded_flags_and_all_crates_work() {
 
 /// `pure_arith`'s `--all-crates` case above only proves the flag doesn't
 /// *break* a build with no non-workspace markers to find — it would pass
-/// identically if `--all-crates` were a silent no-op (docs/design.md, 'Why
+/// identically if `--all-crates` were a silent no-op (docs/architecture/design.md, 'Why
 /// roots are discovered at mono sites' flags this gap explicitly). This test
 /// proves the flag actually changes what gets instrumented: `all_crates_marker`
 /// depends on `all_crates_dep` (a sibling fixture, not a member of

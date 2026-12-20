@@ -6,11 +6,11 @@
 //! body, because the body lives in the compiler's backend rather than in
 //! Rust source. Treating that as "unresolved, therefore reject" (which is what
 //! this traversal did before) is the wrong reading of reject-don't-assume
-//! (docs/design.md, 'Why unresolved edges reject'): there is nothing here to be
+//! (docs/architecture/traversal.md, 'Why unresolved edges reject'): there is nothing here to be
 //! uncertain about, and the rejection is what made *every* iterator over a
 //! slice unverifiable — a panic path compiled under `panic = "immediate-abort"`
 //! bottoms out in `intrinsics::abort_immediate`, and the optimizer hints around
-//! `unlikely` bottom out in `intrinsics::cold_path`. See docs/design.md, 'Why
+//! `unlikely` bottom out in `intrinsics::cold_path`. See docs/architecture/traversal.md, 'Why
 //! intrinsics are classified, not rejected'.
 //!
 //! So intrinsics are classified, not assumed, and the classification is an
@@ -28,7 +28,7 @@
 //! see it, because no such call exists in MIR to follow. Nothing about
 //! intrinsics is special here: an ordinary struct move emits
 //! `llvm.memcpy` and reaches the `memcpy` symbol with nothing in MIR at
-//! all. docs/guarantees.md, 'Why not reject libcall-backed intrinsics', records
+//! all. docs/architecture/guarantees.md, 'Why not reject libcall-backed intrinsics', records
 //! the boundary; treating the intrinsic half of it as
 //! a rejection would not close it, only make the tool inconsistent about
 //! which half it reports.
@@ -376,7 +376,7 @@ mod tests {
     /// `abort_immediate` is where every panic goes under `panic = "immediate-abort"`,
     /// and `cold_path` is what the hint around an overflow check lowers to.
     /// Between them they are the whole reason a slice iterator can be checked
-    /// at all (docs/design.md, 'Why intrinsics are classified, not rejected') —
+    /// at all (docs/architecture/traversal.md, 'Why intrinsics are classified, not rejected') —
     /// a regression here silently takes the iterator subset back out.
     #[test]
     fn the_intrinsics_that_unblock_iterators_are_in_the_table() {

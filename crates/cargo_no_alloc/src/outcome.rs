@@ -11,7 +11,7 @@ use std::process::ExitStatus;
 
 // Printed unconditionally (not just under --warn-only) because a clean exit
 // with zero roots checked is not a passing result, just an unverified one —
-// see `docs/usage.md`'s "By default only workspace members are instrumented".
+// see `docs/reference/usage.md`'s "By default only workspace members are instrumented".
 // Also the message when roots were found but none was instantiated: those
 // report `not_instantiated`, which is success without a verdict.
 pub(crate) const ZERO_ROOTS_WARNING: &str = "no_alloc checked 0 root instances \
@@ -110,7 +110,7 @@ pub(crate) struct Aggregated {
 }
 
 /// `Report::merge`'s agreed-strategy answer is the right thing for
-/// `report.json` to state (docs/usage.md, 'Mixed-sysroot guards') — it is
+/// `report.json` to state (docs/reference/usage.md, 'Mixed-sysroot guards') — it is
 /// silent rather than guessing when fragments disagree. It is the wrong
 /// question for this wrapper's own safety net, though: a target-specific
 /// `.cargo/config.toml` can compile the checked crate under `ImmediateAbort`
@@ -222,7 +222,7 @@ pub(crate) fn finalize(
          library, which carries its own panic runtime — so the report's verdicts would claim \
          panic paths that lower to `abort` when std's do not. Pass `--strict`, which \
          applies the strategy to both halves, or `--build-std` if you are setting the \
-         strategy yourself (see docs/guarantees.md)"
+         strategy yourself (see docs/architecture/guarantees.md)"
     );
     if !cargo_status.success() {
         bail!("Cargo exited with {cargo_status}");

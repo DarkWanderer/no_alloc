@@ -1,6 +1,6 @@
 //! The panic table is matched on a sysroot function's defining path, and a
 //! crate only counts as `core`/`alloc`/`std` if it defines that library's
-//! anchor lang item (docs/design.md). So user code cannot borrow an entry's name to
+//! anchor lang item (docs/architecture/traversal.md). So user code cannot borrow an entry's name to
 //! hide an allocation: these two functions mimic `core::panicking::panic_fmt`
 //! and `core::option::unwrap_failed` by path and by name, both allocate
 //! before diverging, and both roots are violations in the default mode.

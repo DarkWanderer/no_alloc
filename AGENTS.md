@@ -6,7 +6,7 @@ follow them. In particular:
 - Soundness ("reject, don't assume"; per-instantiation verdicts; the
   intrinsic and panic tables are allowlists — never add a name to make
   something pass): [CONTRIBUTING.md#soundness](CONTRIBUTING.md#soundness);
-  rationale in [docs/design.md#traversal](docs/design.md#traversal).
+  rationale in [docs/architecture/traversal.md](docs/architecture/traversal.md).
 - Pinned nightly and the stable-only crates:
   [CONTRIBUTING.md#toolchain](CONTRIBUTING.md#toolchain).
 - Verification commands: [CONTRIBUTING.md#build-and-test](CONTRIBUTING.md#build-and-test).
@@ -16,11 +16,12 @@ follow them. In particular:
   [CONTRIBUTING.md#iterator-measurements](CONTRIBUTING.md#iterator-measurements).
 - Why `cargo no-alloc` never runs `cargo check`:
   [CONTRIBUTING.md#manual-verification](CONTRIBUTING.md#manual-verification).
-- Architecture: [docs/design.md](docs/design.md); scope of the guarantee:
-  [docs/guarantees.md](docs/guarantees.md).
+- Architecture: [docs/architecture/design.md](docs/architecture/design.md);
+  scope of the guarantee:
+  [docs/architecture/guarantees.md](docs/architecture/guarantees.md).
 
 ## Agent-only rules
 
 - Never run `cargo publish`, `cargo release`, the release workflow, or any
   other publishing step unless the user explicitly asks for it. Publishing is
-  permanent; the procedure is in [docs/releasing.md](docs/releasing.md).
+  permanent; the procedure is in [docs/release/releasing.md](docs/release/releasing.md).

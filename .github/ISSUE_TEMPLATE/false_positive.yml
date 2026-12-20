@@ -9,7 +9,7 @@ body:
         `no_alloc` is deliberately conservative: it rejects any call edge it
         cannot statically resolve to one concrete MIR body, rather than
         assuming it's safe (see
-        [design](https://github.com/DarkWanderer/no_alloc/blob/main/docs/design.md#why-unresolved-edges-reject)).
+        [design](https://github.com/DarkWanderer/no_alloc/blob/main/docs/architecture/traversal.md#why-unresolved-edges-reject)).
         A rejection caused by one of these is **documented, intended
         behavior**, not a bug:
 

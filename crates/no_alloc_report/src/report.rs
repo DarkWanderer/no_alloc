@@ -8,7 +8,7 @@ fn legacy_schema_version() -> u32 {
 
 /// Reports before schema version 3 had no mode without panic paths: every
 /// `Pass` they hold was established with panic paths walked (subject to the
-/// terminator-shaped exclusions in docs/design.md, 'Terminator classification',
+/// terminator-shaped exclusions in docs/architecture/traversal.md, 'Terminator classification',
 /// which `panic_strategy` already records). Reading them back as `Checked` is
 /// therefore what they meant.
 fn legacy_panic_paths() -> PanicPaths {
@@ -16,7 +16,7 @@ fn legacy_panic_paths() -> PanicPaths {
 }
 
 /// Whether the traversal that produced a verdict walked panic paths
-/// (docs/guarantees.md, 'Why panic paths are out of scope by default'). This is
+/// (docs/architecture/guarantees.md, 'Why panic paths are out of scope by default'). This is
 /// both the checker's per-run configuration, handed to the traversal, and what
 /// each root's `environment` records, so the two cannot disagree: a `Pass`
 /// under `OutOfScope` says nothing about what a panic does, one under `Checked`
@@ -30,7 +30,8 @@ pub enum PanicPaths {
     /// path".
     OutOfScope,
     /// `--strict`: panic entry points are walked like any other callee, and
-    /// `Assert` is classified per panic strategy (docs/design.md, 'Terminator classification').
+    /// `Assert` is classified per panic strategy
+    /// (docs/architecture/traversal.md, 'Terminator classification').
     Checked,
 }
 
@@ -50,7 +51,7 @@ pub struct Environment {
     /// explicit flag if set, else `-C debug-assertions`. It gates `Assert`
     /// terminators for integer arithmetic, so two builds can share every
     /// other field here and still disagree on whether an arithmetic root stays
-    /// `Pass` or turns `Rejected` under `panic=unwind` (docs/design.md,
+    /// `Pass` or turns `Rejected` under `panic=unwind` (docs/architecture/traversal.md,
     /// 'Terminator classification').
     pub overflow_checks: bool,
     /// `-C debug-assertions` (`cfg(debug_assertions)`, the same knob
@@ -75,7 +76,7 @@ pub struct Frame {
     pub def_path: String,
     /// The monomorphized rendering (`instance.to_string()`), e.g.
     /// `std::boxed::Box::<i32>::new`. Kept alongside `def_path` because the
-    /// analysis is per-instantiation (see docs/design.md, 'Why per instance,
+    /// analysis is per-instantiation (see docs/architecture/traversal.md, 'Why per instance,
     /// not per definition'): a chain over a generic function needs the concrete
     /// type arguments to be meaningful, and this is exactly what the stderr
     /// `via `{instance}`` notes already render, so the JSON and the diagnostic
@@ -117,7 +118,7 @@ pub struct RootVerdict {
 ///
 /// A `Pass` means something different in each of these, so a report that
 /// does not record it cannot be read back correctly once the invocation that
-/// produced it is gone (docs/design.md, 'Roots and reports'). This is the
+/// produced it is gone (docs/architecture/design.md, 'Roots and reports'). This is the
 /// strategy rustc actually compiled with, not the flag the user typed:
 /// `RUSTFLAGS` can set it too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -126,7 +127,7 @@ pub enum PanicStrategy {
     /// `Assert` rejects outright; nothing panic-adjacent is checkable.
     Unwind,
     /// `Assert` is out of the guarantee's scope — not proven free of
-    /// allocation, since a panic still calls the handler (docs/design.md,
+    /// allocation, since a panic still calls the handler (docs/architecture/traversal.md,
     /// 'Terminator classification').
     Abort,
     /// Panic paths lower to a bare `abort()` and are traversed like any
@@ -194,7 +195,7 @@ impl Report {
         self.selection_errors.is_empty()
             && self.roots.iter().all(|r| match r.verdict {
                 // A `Pass` proves nothing without knowing the settings it was
-                // proven under (docs/design.md, 'Roots and reports') — a
+                // proven under (docs/architecture/design.md, 'Roots and reports') — a
                 // legacy, environment-less report must not read back as a
                 // success just because nobody routed it through `Report::merge`
                 // first.

@@ -1,4 +1,4 @@
-//! The default checking mode (docs/guarantees.md) under Rust's default
+//! The default checking mode (docs/architecture/guarantees.md) under Rust's default
 //! `panic = "unwind"`, with no `--strict` and no rebuilt sysroot. Every root
 //! here can panic, and none allocates on a path that does not: each passes
 //! because its panic paths end at a sysroot panic entry point in the panic

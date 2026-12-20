@@ -1,7 +1,7 @@
-//! Regression fixture for F5 (soundness review): `TerminatorKind::TailCall`
-//! (the `become` keyword, `#![feature(explicit_tail_calls)]`) is named in
-//! both the guarantee (`docs/guarantees.md`) and docs/design.md's terminator table, but had no
-//! fixture exercising it at all.
+//! Regression fixture for F5 (soundness review): `TerminatorKind::TailCall` (the
+//! `become` keyword, `#![feature(explicit_tail_calls)]`) is named in both the
+//! guarantee (`docs/architecture/guarantees.md`) and docs/architecture/traversal.md's
+//! terminator table, but had no fixture exercising it at all.
 
 #![feature(explicit_tail_calls)]
 

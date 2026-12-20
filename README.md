@@ -41,26 +41,12 @@ Run the checker with Cargo arguments after `--`:
 cargo no-alloc -- build
 ```
 
-Full reference: [`docs/usage.md`](docs/usage.md).
-
-## Guarantee and limitations
-
-Unresolved call edges (function pointers, virtual dispatch, foreign calls
-without MIR) are rejected, never assumed safe. By default the guarantee is
-"no allocation on any non-panicking path": the walk stops at a
-standard-library panic entry point (`unwrap_failed`, `panic_fmt`, ...) and at
-bounds and overflow checks. Pass `--strict` to check panic paths too; it
-rebuilds the standard library so panics lower to a bare abort, which takes
-minutes. The boundary is MIR, not machine code, so symbols the backend
-synthesizes are assumed to be the platform's. Full statement:
-[`docs/guarantees.md`](docs/guarantees.md).
+Full reference: [`docs/reference/usage.md`](docs/reference/usage.md).
 
 ## Documentation
 
-- [Usage](docs/usage.md): command line, configuration, and report format
-- [Guarantee and limitations](docs/guarantees.md)
-- [Iterators](docs/iterators.md): which iterator patterns pass, measured
-- [Design](docs/design.md)
+- [Documentation index](docs/README.md)
+- [Guarantees and limitations](docs/architecture/guarantees.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## License

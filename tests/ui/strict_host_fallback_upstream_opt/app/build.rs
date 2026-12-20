@@ -1,9 +1,9 @@
-//! The intrinsic-fallback per-caller rule (docs/design.md), observed where a panic path is still in scope
-//! and still unresolvable: a host unit under `--strict`, which compiles
-//! under `unwind` against the precompiled host sysroot (see
-//! `strict_host_panic_reject`). In the default mode, and on the target under
-//! `--strict`, the fallback body's only rejecting edge (its UB-check panic)
-//! is out of scope or ends in `abort`, so `intrinsic_fallback_upstream_opt`
+//! The intrinsic-fallback per-caller rule (docs/architecture/traversal.md),
+//! observed where a panic path is still in scope and still unresolvable: a host
+//! unit under `--strict`, which compiles under `unwind` against the precompiled
+//! host sysroot (see `strict_host_panic_reject`). In the default mode, and on the
+//! target under `--strict`, the fallback body's only rejecting edge (its UB-check
+//! panic) is out of scope or ends in `abort`, so `intrinsic_fallback_upstream_opt`
 //! passes whether the fallback was walked or not.
 //!
 //! The build script is opt-level 0; its build-dependency is opt-level 1 and

@@ -24,7 +24,7 @@
 //! rejects async functions, trait methods without a body, and non-function
 //! items. See the [README](https://github.com/DarkWanderer/no_alloc#readme)
 //! for installation and
-//! [usage](https://github.com/DarkWanderer/no_alloc/blob/main/docs/usage.md)
+//! [usage](https://github.com/DarkWanderer/no_alloc/blob/main/docs/reference/usage.md)
 //! for the full command line.
 
 use proc_macro::TokenStream;

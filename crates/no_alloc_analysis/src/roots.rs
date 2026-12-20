@@ -153,8 +153,9 @@ pub fn discover<'tcx>(tcx: TyCtxt<'tcx>) -> Discovery<'tcx> {
             continue;
         }
         // An `async fn`'s own MIR is only the future constructor; the body
-        // that runs lives in a separate coroutine, which would pass
-        // unchecked. Rejected rather than followed (docs/design.md, 'Why unresolved edges reject').
+        // that runs lives in a separate coroutine, which would pass unchecked.
+        // Rejected rather than followed (docs/architecture/traversal.md, 'Why
+        // unresolved edges reject').
         if marked && tcx.asyncness(def_id).is_async() {
             selection_errors.push(async_root_error(tcx, def_id, selected));
             continue;
@@ -270,8 +271,9 @@ fn unfiltered_used_items<'tcx>(
     SEE_UPSTREAM_BODIES.with(|flag| flag.set(previous));
     // The collector only treats a normalization error as fatal for instances
     // it queried itself. An upstream instance it never walked can fail here
-    // with the build still going, so the caller must surface the failure
-    // rather than treat the body as empty (docs/design.md, 'Why unresolved edges reject').
+    // with the build still going, so the caller must surface the failure rather
+    // than treat the body as empty (docs/architecture/traversal.md, 'Why
+    // unresolved edges reject').
     match result {
         Ok((used, _mentioned)) => Ok(used.iter().map(|item| item.node).collect()),
         Err(_) => Err(()),
@@ -324,7 +326,7 @@ fn discover_upstream_shared<'tcx>(
             // Only generic instantiations: those are what the local collector
             // would have codegened (and so discovered) but for sharing. A
             // non-generic marked root in a non-workspace dependency stays
-            // unchecked without `--all-crates`, as docs/design.md, 'Why roots
+            // unchecked without `--all-crates`, as docs/architecture/design.md, 'Why roots
             // are discovered at mono sites' documents.
             if is_root(tcx, def_id)
                 && tcx.generics_of(def_id).requires_monomorphization(tcx)

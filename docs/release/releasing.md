@@ -9,7 +9,7 @@ Publishing is permanent. Publish the crates in dependency order:
 
 ## Before publishing
 
-- Run the verification commands in [CONTRIBUTING.md](../CONTRIBUTING.md).
+- Run the verification commands in [CONTRIBUTING.md](../../CONTRIBUTING.md).
 - Inspect `cargo package --list` for each crate.
 - Recheck crate-name availability immediately before publishing.
 - Install `cargo-no-alloc` into a temporary root and confirm that both the

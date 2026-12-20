@@ -1,6 +1,6 @@
 //! An `Assert` under Rust's default `panic = "unwind"`. Under `--strict` it
 //! rejects (`AssertUnderUnwind`); in the default mode a failing assertion is
-//! a panic, out of scope under every strategy (docs/guarantees.md).
+//! a panic, out of scope under every strategy (docs/architecture/guarantees.md).
 //! `strict_host_panic_reject` pins the strict-mode rejection.
 
 #[no_alloc_check::no_alloc]

@@ -14,8 +14,9 @@ use rustc_span::Span;
 /// The panic strategy this compilation is running under. What the traversal
 /// does with panic paths depends on it (`Assert`, and whether the panic
 /// machinery is even reachable as MIR), so a report that carries a verdict
-/// should carry this alongside it (docs/design.md, 'Roots and reports'). Exhaustive so a new rustc
-/// strategy fails to compile here instead of being relabelled.
+/// should carry this alongside it (docs/architecture/design.md, 'Roots and
+/// reports'). Exhaustive so a new rustc strategy fails to compile here instead
+/// of being relabelled.
 pub fn panic_strategy(tcx: TyCtxt<'_>) -> PanicStrategy {
     match tcx.sess.panic_strategy() {
         rustc_target::spec::PanicStrategy::Unwind => PanicStrategy::Unwind,
