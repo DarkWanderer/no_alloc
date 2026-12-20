@@ -13,6 +13,10 @@ use std::path::{Path, PathBuf};
 // (the toolchain of the project being analyzed).
 include!("toolchain_spec.rs");
 
+/// The `cargo` line a user repeats under the pinned toolchain after a
+/// mismatch; `...` stands for whatever arguments they ran with.
+const RERUN_CHECKER: &str = "no-alloc ...";
+
 pub(crate) fn host_triple(rustc: &str) -> Result<String> {
     Ok(rustc_stdout(
         rustc,
@@ -111,7 +115,7 @@ impl ValidatedRustc {
             .to_str()
             .context("the path of `rustc` is not valid UTF-8")?
             .to_owned();
-        verify_pinned_toolchain(&text)?;
+        verify_pinned_toolchain(&text, RERUN_CHECKER)?;
         Ok(Self { path, text })
     }
 }
@@ -128,18 +132,37 @@ pub(crate) fn validate_toolchain(report_path: &Path) -> Result<ValidatedRustc> {
     ValidatedRustc::verify(resolve_rustc()?)
 }
 
+/// The environment variables that occupy the slot the driver runs in.
+const WRAPPER_VARS: &[&str] = &["RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER"];
+
+/// The wrapper variables `is_set` reports, in declaration order. Taking the
+/// predicate keeps this testable without touching process-wide state.
+fn wrapper_vars_set(is_set: impl Fn(&str) -> bool) -> Vec<&'static str> {
+    WRAPPER_VARS
+        .iter()
+        .copied()
+        .filter(|name| is_set(name))
+        .collect()
+}
+
+fn wrapper_env_refusal(set: &[&str]) -> String {
+    let unset: String = set.iter().map(|name| format!("-u {name} ")).collect();
+    format!(
+        "{} is set, but cargo-no-alloc runs its analysis driver as the rustc wrapper and cannot \
+         run yours as well. Unset it for this run: `env {unset}cargo no-alloc ...`",
+        set.join("/")
+    )
+}
+
 /// `RUSTC_WRAPPER`/`RUSTC_WORKSPACE_WRAPPER` in the environment: the driver
 /// needs that slot, and unlike a configured wrapper (which is blanked) an
 /// environment one is the caller saying "run my program here", so it is refused.
 pub(crate) fn reject_wrapper_env(report_path: &Path) -> Result<()> {
-    if env::var_os("RUSTC_WRAPPER").is_some() || env::var_os("RUSTC_WORKSPACE_WRAPPER").is_some() {
-        return Err(refuse(
-            report_path,
-            "existing RUSTC_WRAPPER/RUSTC_WORKSPACE_WRAPPER configuration is incompatible with cargo-no-alloc"
-                .to_owned(),
-        ));
+    let set = wrapper_vars_set(|name| env::var_os(name).is_some());
+    if set.is_empty() {
+        return Ok(());
     }
-    Ok(())
+    Err(refuse(report_path, wrapper_env_refusal(&set)))
 }
 
 pub(crate) fn sysroot_lib_dir(rustc: &str) -> Result<PathBuf> {
@@ -235,7 +258,7 @@ mod tests {
         permissions.set_mode(0o755);
         std::fs::set_permissions(&fake_rustc, permissions)?;
 
-        let result = verify_pinned_toolchain(&fake_rustc.to_string_lossy());
+        let result = verify_pinned_toolchain(&fake_rustc.to_string_lossy(), RERUN_CHECKER);
         std::fs::remove_dir_all(directory)?;
         result
     }
@@ -289,11 +312,89 @@ mod tests {
         permissions.set_mode(0o755);
         std::fs::set_permissions(&fake_rustc, permissions)?;
 
-        let error = verify_pinned_toolchain(&fake_rustc.to_string_lossy())
+        let error = verify_pinned_toolchain(&fake_rustc.to_string_lossy(), RERUN_CHECKER)
             .expect_err("mismatched toolchain must be rejected");
         assert!(error.to_string().contains("nightly-2026-10-31"));
         std::fs::remove_dir_all(directory)?;
         Ok(())
+    }
+
+    /// A first run on the wrong toolchain is the most common setup failure,
+    /// so the error has to carry the commands that fix it.
+    #[test]
+    fn a_toolchain_mismatch_prints_the_fix() {
+        let message = toolchain_mismatch_message(
+            "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+            "x86_64-unknown-linux-gnu",
+            RERUN_CHECKER,
+        );
+        assert!(message.contains("rustc 1.100.0"), "{message}");
+        assert!(
+            message.contains(
+                "rustup toolchain install nightly-2026-10-31 --component rustc-dev,rust-src\n"
+            ),
+            "{message}"
+        );
+        assert!(
+            message.contains("cargo +nightly-2026-10-31 no-alloc ..."),
+            "{message}"
+        );
+        assert!(message.contains("rust-toolchain.toml"), "{message}");
+        // Only contributors need it (`cargo llvm-cov`); the driver does not.
+        assert!(!message.contains("llvm-tools"), "{message}");
+    }
+
+    /// No toolchain makes a non-Linux host work, so offering one would mislead.
+    #[test]
+    fn a_non_linux_host_is_not_offered_a_toolchain_install() {
+        let message = toolchain_mismatch_message(
+            "rustc 1.101.0-nightly",
+            "aarch64-apple-darwin",
+            RERUN_CHECKER,
+        );
+        assert!(message.contains("Linux"), "{message}");
+        assert!(!message.contains("rustup toolchain install"), "{message}");
+    }
+
+    #[test]
+    fn a_missing_component_names_the_rustup_command() {
+        assert_eq!(
+            missing_component_message("rustc-dev"),
+            "nightly-2026-10-31 is missing the rustc-dev component; add it with:\n    \
+             rustup component add rustc-dev --toolchain nightly-2026-10-31"
+        );
+    }
+
+    /// `PINNED_TOOLCHAIN` is the name every message prints, and
+    /// `rust-toolchain.toml` is what contributors and CI install; a bump must
+    /// move both.
+    #[test]
+    fn the_pinned_toolchain_name_matches_rust_toolchain_toml() -> Result<()> {
+        let manifest = fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../rust-toolchain.toml"),
+        )?;
+        let channel = format!("channel = \"{PINNED_TOOLCHAIN}\"");
+        assert!(manifest.contains(&channel), "{manifest}");
+        Ok(())
+    }
+
+    #[test]
+    fn a_wrapper_refusal_keeps_the_reason_and_says_how_to_proceed() {
+        assert!(wrapper_vars_set(|_| false).is_empty());
+        let set = wrapper_vars_set(|name| name == "RUSTC_WRAPPER");
+        assert_eq!(set, ["RUSTC_WRAPPER"]);
+        let message = wrapper_env_refusal(&set);
+        assert!(message.starts_with("RUSTC_WRAPPER is set"), "{message}");
+        assert!(message.contains("driver"), "{message}");
+        assert!(
+            message.contains("env -u RUSTC_WRAPPER cargo no-alloc ..."),
+            "{message}"
+        );
+        let both = wrapper_env_refusal(&wrapper_vars_set(|_| true));
+        assert!(
+            both.contains("env -u RUSTC_WRAPPER -u RUSTC_WORKSPACE_WRAPPER cargo no-alloc ..."),
+            "{both}"
+        );
     }
 
     #[test]

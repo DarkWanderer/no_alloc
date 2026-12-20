@@ -1,7 +1,7 @@
 {
   "roots": [],
   "selection_errors": [
-    "existing RUSTC_WRAPPER/RUSTC_WORKSPACE_WRAPPER configuration is incompatible with cargo-no-alloc"
+    "RUSTC_WRAPPER is set, but cargo-no-alloc runs its analysis driver as the rustc wrapper and cannot run yours as well. Unset it for this run: `env -u RUSTC_WRAPPER cargo no-alloc ...`"
   ],
   "schema_version": 3
 }

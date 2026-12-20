@@ -15,7 +15,7 @@ include!("src/toolchain_spec.rs");
 
 fn main() -> anyhow::Result<()> {
     let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".to_string());
-    verify_pinned_toolchain(&rustc)?;
+    verify_pinned_toolchain(&rustc, "install cargo-no-alloc")?;
     let sysroot = rustc_sysroot(&rustc)?;
 
     let sysroot_path = Path::new(&sysroot);
@@ -23,11 +23,11 @@ fn main() -> anyhow::Result<()> {
         sysroot_path
             .join("lib/rustlib/rustc-src/rust/compiler")
             .is_dir(),
-        "nightly-2026-10-31 is missing the rustc-dev component"
+        missing_component_message("rustc-dev")
     );
     ensure!(
         sysroot_path.join("lib/rustlib/src/rust/library").is_dir(),
-        "nightly-2026-10-31 is missing the rust-src component"
+        missing_component_message("rust-src")
     );
     let driver_found = std::fs::read_dir(sysroot_path.join("lib"))?
         .filter_map(Result::ok)
@@ -38,7 +38,7 @@ fn main() -> anyhow::Result<()> {
                 .starts_with("librustc_driver-")
         });
     if !driver_found {
-        bail!("nightly-2026-10-31 sysroot does not contain librustc_driver");
+        bail!("{PINNED_TOOLCHAIN} sysroot does not contain librustc_driver");
     }
 
     println!("cargo::rerun-if-changed=build.rs");

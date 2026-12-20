@@ -13,6 +13,12 @@ cargo no-alloc [--all-crates] [--build-std] [--strict]
                [--warn-only] [--root PATH]... -- [build|test] [CARGO_ARGS...]
 ```
 
+The checker runs under `nightly-2026-10-31`, installed with the `rustc-dev`
+and `rust-src` components (`llvm-tools-preview` is not needed). Select it with
+`cargo +nightly-2026-10-31 no-alloc ...` or the project's
+`rust-toolchain.toml`; on a mismatch the error prints the `rustup` command
+that installs it.
+
 `build` is the default. `check` is rejected because it does not produce the
 monomorphized graph. `test` checks the code as compiled for tests (always
 `panic=unwind`) and cannot be combined with `--strict`
@@ -46,8 +52,9 @@ the run is refused (put those flags in `RUSTFLAGS`). A `rustc-wrapper` or
 `rustc-workspace-wrapper` in Cargo config (or its `CARGO_BUILD_*` environment
 form) is ignored for the run with a warning, because the driver must be the
 only wrapper; the `RUSTC_WRAPPER` and `RUSTC_WORKSPACE_WRAPPER` environment
-variables are refused. The checker compiles with the `rustc` found on `PATH`,
-so a configured `build.rustc` is refused (a substitute compiler could add
+variables are refused (unset them for the run, e.g.
+`env -u RUSTC_WRAPPER cargo no-alloc ...`). The checker compiles with the
+`rustc` found on `PATH`, so a configured `build.rustc` is refused (a substitute compiler could add
 `--cfg` flags the checked build would not see), as are the `RUSTC` and
 `CARGO_BUILD_RUSTC` variables. A configured
 `build.target` (`[build] target`, `CARGO_BUILD_TARGET`, `--config`) is
