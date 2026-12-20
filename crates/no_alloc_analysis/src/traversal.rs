@@ -1,8 +1,8 @@
 //! The production DFS over the exhaustively classified MIR terminator table,
 //! memoized via a flat set keyed by `(Instance<'tcx>, bool)`, the flag being
-//! whether the caller is codegened locally (ADR 0005), so one instance can
-//! carry two verdicts; this is what makes the recursive-no-alloc-fn case
-//! terminate.
+//! whether the caller is codegened locally (docs/design.md, 'Intrinsic fallback
+//! bodies'), so one instance can carry two verdicts; this is what makes the
+//! recursive-no-alloc-fn case terminate.
 //!
 //! **Violation takes priority over rejection within one function.** A
 //! single function body routinely has several sequential `Call` terminators
@@ -24,23 +24,26 @@
 //! Rejection itself is *not* path-sensitive: a `dyn`/reject edge inside a
 //! branch that can never execute at runtime is still found and rejected,
 //! because the DFS walks every basic block in the body regardless of
-//! whether the branch leading to it is live (see ADR 0003 and the
-//! `dead_branch_dyn` fixture).
+//! whether the branch leading to it is live (see docs/design.md, 'Why unresolved edges reject'
+//! and the `dead_branch_dyn` fixture).
 //!
 //! Two things that look like "no body, therefore reject" are not. An
 //! intrinsic is a resolved callee whose body is the code the backend emits
 //! for it, so it is classified against the non-allocating intrinsic table
-//! (ADR 0005). A compiler-generated shim has a body that `instance_mir`
-//! builds on demand, even though `is_mir_available` says no about the
-//! `DefId` it stands for — so what has a walkable body is decided by
-//! `InstanceKind`, and call edges resolve from the callee operand's *type*
-//! rather than from whether it is a MIR constant (ADR 0007).
+//! (docs/design.md, 'Why intrinsics are classified, not rejected'). A
+//! compiler-generated shim has a body that `instance_mir` builds on demand,
+//! even though `is_mir_available` says no about the `DefId` it stands for — so
+//! what has a walkable body is decided by `InstanceKind`, and call edges
+//! resolve from the callee operand's *type* rather than from whether it is a
+//! MIR constant (docs/design.md, 'Why call edges resolve from the operand
+//! type').
 //!
-//! Panic paths are in or out of scope per run (`PanicPaths`, ADR 0008). Out
-//! of scope, the default, the walk ends at a standard-library panic entry
-//! point named in `no_alloc_report`'s panic table and at every `Assert`
-//! terminator; that is a scope boundary, not a resolution, so nothing else
-//! about what rejects changes with the mode.
+//! Panic paths are in or out of scope per run (`PanicPaths`,
+//! docs/guarantees.md, 'Why panic paths are out of scope by default'). Out of
+//! scope, the default, the walk ends at a standard-library panic entry point
+//! named in `no_alloc_report`'s panic table and at every `Assert` terminator;
+//! that is a scope boundary, not a resolution, so nothing else about what
+//! rejects changes with the mode.
 
 use crate::boundary::{panic_strategy, to_frames};
 use crate::leaf::allocates;
@@ -123,7 +126,8 @@ enum Edge<'tcx> {
     /// A statically resolved callee to recurse into, entered at `Span` (the
     /// call/drop site in the current instance's body).
     Resolved(Instance<'tcx>, Span),
-    /// No statically available callee body — reject, don't assume (ADR 0003).
+    /// No statically available callee body — reject, don't assume
+    /// (docs/design.md, 'Why unresolved edges reject').
     Unresolved(RejectReason),
 }
 
@@ -165,10 +169,10 @@ fn visit<'tcx>(
     }
     // An intrinsic is fully resolved — the compiler *is* its body — so it is
     // classified against the non-allocating intrinsic table rather than
-    // rejected for having no MIR (ADR 0005). Must come before the
-    // MIR-availability check below, which would otherwise reject it: calling
-    // `tcx.instance_mir` on an `Intrinsic`/`LlvmIntrinsic` is an ICE, not a
-    // graceful "no body" signal.
+    // rejected for having no MIR (docs/design.md, 'Why intrinsics are
+    // classified, not rejected'). Must come before the MIR-availability check
+    // below, which would otherwise reject it: calling `tcx.instance_mir` on an
+    // `Intrinsic`/`LlvmIntrinsic` is an ICE, not a graceful "no body" signal.
     if let InstanceKind::Intrinsic(def_id) = instance.def {
         let finding = match tcx.intrinsic(def_id) {
             // Matched before the table so a name that ever lands in the table
@@ -288,19 +292,19 @@ fn visit<'tcx>(
     pending_reject
 }
 
-/// The table in ADR 0005 vouches for the backend's lowering of an intrinsic,
-/// but the backend does not always lower it: anything it has no arm for —
-/// and `typed_swap_nonoverlapping` for a non-SSA type when optimizing — is
-/// codegen'd as a call to the intrinsic's Rust fallback body
-/// (`IntrinsicResult::Fallback` in `rustc_codegen_ssa`/`rustc_codegen_llvm`),
-/// which is ordinary MIR that can call anything. Whether that happens is
-/// decided per call site inside codegen, so this asks the question rustc's
-/// own mono collector asks (`visit_instance_use`) to decide whether the
-/// fallback must be codegen'd at all: a body exists and the backend has not
-/// declared the intrinsic always-replaced. If the collector would emit it,
-/// it is walked. A backend that wrongly declared an intrinsic replaced would
-/// fail to link rather than silently call the fallback, so the declaration
-/// is safe to rely on.
+/// The intrinsic table (docs/design.md, 'Intrinsic fallback bodies') vouches
+/// for the backend's lowering of an intrinsic, but the backend does not always
+/// lower it: anything it has no arm for — and `typed_swap_nonoverlapping` for a
+/// non-SSA type when optimizing — is codegen'd as a call to the intrinsic's
+/// Rust fallback body (`IntrinsicResult::Fallback` in
+/// `rustc_codegen_ssa`/`rustc_codegen_llvm`), which is ordinary MIR that can
+/// call anything. Whether that happens is decided per call site inside codegen,
+/// so this asks the question rustc's own mono collector asks
+/// (`visit_instance_use`) to decide whether the fallback must be codegen'd at
+/// all: a body exists and the backend has not declared the intrinsic
+/// always-replaced. If the collector would emit it, it is walked. A backend
+/// that wrongly declared an intrinsic replaced would fail to link rather than
+/// silently call the fallback, so the declaration is safe to rely on.
 ///
 /// Other session reads in this traversal, and why they are not subject to
 /// the per-caller concern `swap_lowered_in_place` handles:
@@ -353,7 +357,7 @@ fn codegen_fallback<'tcx>(
 /// as `mem::swap::<T>` is local by that test, yet is only emitted in the
 /// crate that reaches it, which for a dependency's body is the dependency.
 /// Any other caller walks the fallback, which is the conservative direction
-/// (ADR 0003, ADR 0005).
+/// (docs/design.md, 'Intrinsic fallback bodies').
 fn swap_lowered_in_place<'tcx>(
     tcx: TyCtxt<'tcx>,
     caller_local: bool,
@@ -378,14 +382,15 @@ fn swap_lowered_in_place<'tcx>(
 /// `codegen_panic_intrinsic`).
 ///
 /// So this asks codegen's own question, with codegen's own query, and
-/// classifies per instantiation (ADR 0001, ADR 0005). A type that meets the
-/// requirement compiles to no code and is terminal; one that does not is
-/// rejected, because the panic it compiles to is exactly the edge the
-/// traversal cannot follow. A type whose layout cannot be computed is
-/// rejected too — no answer is not a "yes".
+/// classifies per instantiation (docs/design.md, 'Why intrinsics are
+/// classified, not rejected'). A type that meets the requirement compiles to no
+/// code and is terminal; one that does not is rejected, because the panic it
+/// compiles to is exactly the edge the traversal cannot follow. A type whose
+/// layout cannot be computed is rejected too — no answer is not a "yes".
 ///
-/// Rejected in the default mode too: the panic is unconditional and guards
-/// UB, so ADR 0008's carve-out would certify it only vacuously.
+/// Rejected in the default mode too: the panic is unconditional and guards UB,
+/// so the panic-path carve-out would certify it only vacuously
+/// (docs/guarantees.md, 'Why unconditional panics are not carved out').
 fn classify_validity_assertion<'tcx>(
     tcx: TyCtxt<'tcx>,
     instance: Instance<'tcx>,
@@ -415,12 +420,13 @@ fn classify_validity_assertion<'tcx>(
 /// `size_of_val::size_and_align_of_dst`, whose `ty::Foreign` arm emits a call
 /// to the `panic_nounwind` lang item: a Rust call that exists in no MIR body,
 /// so the traversal would never see it. Mirroring the exact offset rule would
-/// mean depending on layout details, so any field projection whose type has
-/// an extern-type tail is rejected, whatever its offset (ADR 0003: reject,
-/// don't assume).
+/// mean depending on layout details, so any field projection whose type has an
+/// extern-type tail is rejected, whatever its offset (docs/design.md,
+/// 'Terminator classification').
 ///
 /// Rejected in the default mode too: the panic is the projection's only
-/// lowering, so there is no non-panicking path for ADR 0008 to keep.
+/// lowering, so there is no non-panicking path for the carve-out to keep
+/// (docs/guarantees.md, 'Why unconditional panics are not carved out').
 fn extern_tail_projection<'tcx>(
     tcx: TyCtxt<'tcx>,
     instance: Instance<'tcx>,
@@ -470,7 +476,7 @@ fn has_explicit_linkage(tcx: TyCtxt<'_>, def_id: rustc_hir::def_id::DefId) -> bo
 /// This must be decided from `InstanceKind`, not from `instance.def_id()`:
 /// shims have synthesized MIR even when the item whose `DefId` they carry is
 /// bodiless. Future rustc variants intentionally fail this match at compile
-/// time until their lowering has been audited (ADR 0003).
+/// time until their lowering has been audited (docs/design.md, 'Callee body classification').
 fn resolve_body<'tcx>(
     tcx: TyCtxt<'tcx>,
     instance: Instance<'tcx>,
@@ -489,7 +495,7 @@ fn resolve_body<'tcx>(
             }
         }
         // Rust intrinsics return before this function after classification
-        // against ADR 0005. Keep the fallback rejecting so refactoring that
+        // against the intrinsic table. Keep the fallback rejecting so refactoring that
         // path cannot turn an intrinsic into an `instance_mir` ICE.
         InstanceKind::Intrinsic(_) | InstanceKind::LlvmIntrinsic(_) => Err(RejectReason::NoMirBody),
         InstanceKind::Virtual(..) => Err(RejectReason::NoMirBody),
@@ -614,7 +620,8 @@ fn classify_terminator<'tcx>(
             // function they were built for) is as resolvable as one written
             // as a literal path — `Operand::const_fn_def` sees only the
             // latter, and rejecting the former cost the traversal every
-            // callback passed as a function item (ADR 0007).
+            // callback passed as a function item (docs/design.md, 'Why call
+            // edges resolve from the operand type').
             let callee_ty = instance.instantiate_mir_and_normalize_erasing_regions(
                 tcx,
                 typing_env,
@@ -687,7 +694,7 @@ fn classify_terminator<'tcx>(
         }
         // A failing assertion is a panic by construction, under every
         // strategy, so with panic paths out of scope there is nothing to
-        // follow (ADR 0008).
+        // follow (docs/guarantees.md, 'Why panic paths are out of scope by default').
         TerminatorKind::Assert { .. } if walk.panic_paths == PanicPaths::OutOfScope => {
             edges.push(Edge::None)
         }
@@ -695,11 +702,11 @@ fn classify_terminator<'tcx>(
         // here instead of falling into the scope-exclusion carve-out.
         TerminatorKind::Assert { msg, .. } => match panic_strategy(tcx) {
             PanicStrategy::Unwind => edges.push(Edge::Unresolved(RejectReason::AssertUnderUnwind)),
-            // Under immediate-abort there is no carve-out (ADR 0006):
-            // codegen lowers a failing assertion to a call to a core panic
-            // lang item, and that call is followed like any other, rather
-            // than trusted to be the bare `abort` std compiles it to in
-            // this mode.
+            // Under immediate-abort there is no carve-out (docs/design.md,
+            // 'Terminator classification'): codegen lowers a failing assertion
+            // to a call to a core panic lang item, and that call is followed
+            // like any other, rather than trusted to be the bare `abort` std
+            // compiles it to in this mode.
             PanicStrategy::ImmediateAbort => edges.push(assert_panic_edge(tcx, msg, term_span)),
             PanicStrategy::Abort => edges.push(Edge::None),
         },
@@ -756,7 +763,8 @@ fn assert_panic_edge<'tcx>(
     }
 }
 
-/// Whether `instance` is a standard-library panic entry point (ADR 0008).
+/// Whether `instance` is a standard-library panic entry point (docs/design.md,
+/// 'Why panic entry points are an allowlist').
 ///
 /// Only a plain `Item` qualifies: a shim carrying the same `DefId` (a reified
 /// `fn` pointer, say) is a different body. The key handed to the table is

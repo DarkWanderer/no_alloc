@@ -27,12 +27,12 @@ fn env_flag(name: &str) -> bool {
     std::env::var(name).as_deref() == Ok("1")
 }
 
-/// `NO_ALLOC_STRICT`, the `--strict` mode (ADR 0008). Unset means the
-/// default mode, so a direct `RUSTC=no-alloc-driver` build gets the
-/// documented default. Unlike the other flags, any value other than `0`/`1`
-/// is an error rather than "off": someone who wrote `NO_ALLOC_STRICT=true`
-/// asked for the stronger guarantee, and silently giving them the weaker one
-/// is the wrong direction to fail in.
+/// `NO_ALLOC_STRICT`, the `--strict` mode (docs/guarantees.md, 'Why panic paths
+/// are out of scope by default'). Unset means the default mode, so a direct
+/// `RUSTC=no-alloc-driver` build gets the documented default. Unlike the other
+/// flags, any value other than `0`/`1` is an error rather than "off": someone
+/// who wrote `NO_ALLOC_STRICT=true` asked for the stronger guarantee, and
+/// silently giving them the weaker one is the wrong direction to fail in.
 fn parse_strict(value: Option<&str>) -> Result<PanicPaths, String> {
     match value {
         None | Some("0") => Ok(PanicPaths::OutOfScope),

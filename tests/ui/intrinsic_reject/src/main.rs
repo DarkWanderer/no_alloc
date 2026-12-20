@@ -1,4 +1,4 @@
-//! The other half of the intrinsic table (ADR 0005): it is an allowlist, and
+//! The other half of the intrinsic table (docs/design.md): it is an allowlist, and
 //! `catch_unwind` is deliberately not on it. The intrinsic runs the function
 //! pointers it is handed, so what it reaches is exactly what the traversal
 //! cannot see — the same reason a `fnptr` call rejects.

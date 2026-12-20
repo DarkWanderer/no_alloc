@@ -221,8 +221,8 @@ fn binary_search(buf: &[u32]) -> usize {
 // ---------------------------------------------------------------------
 // Comparison-driven adapters. Each of these reaches its callback as a
 // function item or a `&mut F` reborrow, through a `FnMut::call_mut` shim —
-// walkable since ADR 0007, and the reason this block is no longer the
-// "does not pass" section. `sort_in_place` is the one that still rejects,
+// walkable because call edges resolve from the operand type (docs/design.md,
+// 'Why call edges resolve from the operand type'). `sort_in_place` is the one that still rejects,
 // on a real `fn` pointer inside the sort's partition selection.
 // ---------------------------------------------------------------------
 

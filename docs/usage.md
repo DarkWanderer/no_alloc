@@ -3,13 +3,10 @@
 ## Marker attribute
 
 Setup is in the [README](../README.md#install-and-use). The macro takes no
-arguments, and rejects async functions, trait methods without bodies, and
-non-function items because their executable body cannot yet be selected
-soundly.
+arguments. It rejects async functions, trait methods without bodies, and
+non-function items, whose executable body cannot be selected soundly.
 
 ## Command line
-
-Run the checker with Cargo arguments after `--`:
 
 ```text
 cargo no-alloc [--all-crates] [--build-std] [--strict]
@@ -18,8 +15,8 @@ cargo no-alloc [--all-crates] [--build-std] [--strict]
 
 `build` is the default. `check` is rejected because it does not produce the
 monomorphized graph. `test` checks the code as compiled for tests (always
-`panic=unwind`), and cannot be combined with `--strict` — see
-[Guarantee and limitations](guarantees.md). The checker owns
+`panic=unwind`) and cannot be combined with `--strict`
+([Guarantee and limitations](guarantees.md)). The checker owns
 its target and target directory, so user-supplied `--target` and
 `--target-dir` are rejected. `--root` selects an unannotated function by
 canonical path across the complete build; it accepts a comma-separated list
@@ -30,13 +27,13 @@ as `--root a,,b`, is an argument error and writes no report.
 
 By default only workspace members are instrumented (`RUSTC_WORKSPACE_WRAPPER`).
 A `#[no_alloc]` marker on a non-generic function in a registry or path
-dependency outside the workspace is therefore silently never analyzed — the
-function never appears in the report at all, which is different from an
-unmatched `--root` (reported as a selection error). A marked *generic*
+dependency outside the workspace is therefore silently never analyzed: the
+function does not appear in the report, unlike an unmatched `--root`, which
+is reported as a selection error. A marked *generic*
 function is checked wherever a workspace crate's mono graph reaches an
 instantiation, including one a dependency already emitted and the workspace
 crate links to under share-generics
-([ADR 0004](../adr/0004-cross-crate-roots-and-report-aggregation.md)). Pass
+([upstream-shared instantiations](design.md#upstream-shared-generic-instantiations)). Pass
 `--all-crates` to instrument every crate in the build (`RUSTC_WRAPPER`)
 instead.
 
@@ -63,54 +60,96 @@ configuration refusals (rustc override, `RUSTC_WRAPPER`, ambient
 immediate-abort without `--build-std`, non-UTF-8 flags) persist a failing
 `report.json`; operational errors and argument errors do not.
 
+### Why configuration is imported or refused
+
+The checked build must be the build Cargo would make. The checker exports
+`RUSTFLAGS`/`CARGO_ENCODED_RUSTFLAGS`, which Cargo prefers over config
+rustflags, so when the caller sets neither it reads the effective
+`build.rustflags` / `target.<host>.rustflags` with `cargo config get` and
+exports them ahead of its own flags, using Cargo's precedence (a non-empty
+target list shadows `build`; an empty one does not; they never merge). When
+the caller sets a variable, Cargo would ignore config, so nothing is
+imported. The driver links its own rustc and ignores the binary Cargo passes
+it, so a substitute compiler would shape the shipped build and not the
+checked one; hence the `build.rustc`/`RUSTC` refusal and the driver's argv[1]
+check. The checker always builds `--target <host>`, hence the target
+refusals. Cargo's `[env]` table fills any variable a spawned process leaves
+unset, hence the `NO_ALLOC_` refusal; the checker also sets every
+`NO_ALLOC_*` variable it uses explicitly.
+
 ## Report
 
 The final deterministic report is written to `target/no-alloc/report.json`.
 Its `warnings` list (omitted when empty) holds conditions that leave the exit
-code at 0 but that a reader of the file must not mistake for a verified pass:
-a run that checked zero roots, including one where every root was
-`not_instantiated`.
+code at 0 but are not a verified pass: a run that checked zero roots,
+including one where every root was `not_instantiated`.
 
 Each checked root carries a versioned `environment` block with its typed
-panic strategy, optimization and MIR optimization levels, target triple,
-rustc version, the `--all-crates`/`--build-std` settings, and `panic_paths` —
-`"out_of_scope"` for the default mode, `"checked"` under `--strict`
-([ADR 0008](../adr/0008-panic-paths-out-of-scope-by-default.md)). A `Pass`
-means something different in each, so read the two together. These values
-matter to what was proven, and recording them per root preserves the real
-configuration when one Cargo build contains both host and target artifacts.
-The report-level `panic_strategy` is omitted when those artifacts disagree.
+panic strategy, optimization and MIR optimization levels, overflow-checks
+and debug-assertions settings, target triple, rustc version, the
+`--all-crates`/`--build-std` settings, and `panic_paths`: `"out_of_scope"`
+in the default mode, `"checked"` under `--strict`
+([why](guarantees.md#why-panic-paths-are-out-of-scope-by-default)). A `Pass`
+means something different in each, so read it together with `panic_paths`.
+Recording the environment per root preserves the real configuration when one
+Cargo build contains both host and target artifacts. The report-level
+`panic_strategy` is omitted when those artifacts disagree.
 
 ## Logging
 
 `NO_ALLOC_LOG` is a `tracing` env-filter (for example `NO_ALLOC_LOG=debug`).
-It applies to both `cargo-no-alloc` and the driver, and logging is off by
-default. Output goes to stderr.
+It applies to both `cargo-no-alloc` and the driver. Logging is off by
+default and goes to stderr.
 
 ## Clean rebuild on every run
 
-Every invocation runs `cargo clean` on the checker's target first, so
-**every `cargo no-alloc` run is a from-scratch rebuild**, never an
-incremental one. This is deliberate — it guarantees that a checker
-configuration change can never be hidden by Cargo's build cache (see
-[`design.md`](design.md)) — but it means every run pays full
-compile time, not just the cost of what changed.
+Every invocation runs `cargo clean` on the checker's target first, so every
+run is a from-scratch rebuild. This keeps Cargo's build cache from hiding a
+checker configuration change ([`design.md`](design.md#invocation)), at the
+cost of full compile time on every run.
 
 ## Strict mode
 
 By default panic paths are out of scope: the guarantee is "no allocation on
-any non-panicking path" ([`guarantees.md`](guarantees.md)). `--strict` checks
+any non-panicking path"
+([why](guarantees.md#why-panic-paths-are-out-of-scope-by-default)). `--strict` checks
 them too. It rebuilds the crate and the standard library with
 `-Zunstable-options -Cpanic=immediate-abort` (implying `--build-std`, and
 incompatible with `-- test`, `--tests` and `--all-targets`, which rustc will
 not build under an abort strategy), so every panic lowers to a bare `abort()`
-the traversal walks to — see
-[ADR 0006](../adr/0006-immediate-abort-checking-mode.md) and
-[ADR 0008](../adr/0008-panic-paths-out-of-scope-by-default.md). The sysroot
-rebuild makes each run take minutes.
+the traversal walks to. The sysroot rebuild makes each run take minutes.
+
+The checker supplies the strategy rather than the crate's manifest because
+the manifest spelling (`[profile.dev] panic = "immediate-abort"`) needs
+`cargo-features = ["panic-immediate-abort"]`, which makes the whole manifest
+nightly-only and breaks the crate's stable build. `--build-std` is implied
+because the precompiled sysroot was built with a different strategy.
+
+### Mixed-sysroot guards
+
+An immediate-abort crate built against a sysroot that was not rebuilt to
+match would claim a guarantee the build did not earn. Plain `--build-std` with
+a hand-set strategy is coherent, since Cargo rebuilds the sysroot under the
+same profile and flags; only the precompiled sysroot is a mix.
+
+- Before the build, `-Cpanic=immediate-abort` in `RUSTFLAGS`,
+  `CARGO_ENCODED_RUSTFLAGS` or imported config rustflags (in any spelling
+  rustc accepts, resolved by the last `-C panic=...`, the one rustc uses) is
+  refused unless `--build-std` is passed. Under `--strict`, `--tests`,
+  `--all-targets` and `-- test` are refused before paying for a sysroot
+  rebuild rustc would refuse anyway. `--test`, `--bench` and `--benches` are
+  not: they may name a `harness = false` target that builds fine, and telling
+  those apart would need Cargo's target metadata.
+- After the build, any verdict-bearing fragment reporting `immediate_abort`
+  without `--build-std` is rejected. This catches the routes the pre-flight
+  check cannot see (the manifest, a `[profile.*] panic` key in config,
+  `--profile`). It reads the raw fragments, because the merged
+  `panic_strategy` is omitted when a host unit disagrees with the target.
+  The rejection goes into `selection_errors` in `report.json` itself, so a
+  consumer reading the file sees a failure, not a bare `Pass`.
 
 ## Examples
 
-See [`examples/basic`](../examples/basic) for a runnable example, and
-[`examples/iterators`](../examples/iterators) for the 35 iterator patterns
+[`examples/basic`](../examples/basic) is a runnable example;
+[`examples/iterators`](../examples/iterators) holds the 35 iterator patterns
 behind [`iterators.md`](iterators.md).

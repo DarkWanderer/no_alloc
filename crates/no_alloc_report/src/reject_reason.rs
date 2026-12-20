@@ -6,10 +6,11 @@ use std::fmt;
 /// and UI snapshots pin that text, so the `Display` output is part of the
 /// tool's observable contract. Keeping every reason as a variant makes the
 /// set of rejection causes enumerable in one place, rather than scattered
-/// as string literals through the traversal (ADR 0003).
+/// as string literals through the traversal (docs/design.md, 'Why unresolved edges reject').
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RejectReason {
-    /// An intrinsic whose name the audited table (ADR 0005) does not list.
+    /// An intrinsic whose name the audited table (docs/design.md, 'Why
+    /// intrinsics are classified, not rejected') does not list.
     IntrinsicNotInTable {
         name: String,
     },

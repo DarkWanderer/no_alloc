@@ -5,14 +5,13 @@
 [![license](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
 `no_alloc` statically checks that selected Rust function instances cannot
-reach the global allocator. It is intentionally conservative: unresolved
-calls are rejected instead of assumed safe.
+reach the global allocator.
 
 ## Install and use
 
 The checker runs on Linux only and needs the `nightly-2026-10-31` toolchain.
 
-Install the marker macro first, then the Cargo command:
+Add the marker macro, then install the Cargo command:
 
 ```bash
 cargo add no_alloc_check@0.3.0
@@ -20,7 +19,7 @@ rustup toolchain install nightly-2026-10-31 --component rustc-dev,rust-src
 cargo +nightly-2026-10-31 install cargo-no-alloc --version 0.3.0
 ```
 
-Mark functions and concrete methods with the stable-compatible attribute:
+Mark functions and concrete methods (the attribute builds on stable):
 
 ```rust
 #[no_alloc_check::no_alloc]
@@ -29,7 +28,7 @@ fn process(sample: f32) -> f32 {
 }
 ```
 
-Add this lint configuration to the crate using the attribute:
+In the crate that uses the attribute, add:
 
 ```toml
 [lints.rust]
@@ -42,8 +41,7 @@ Run the checker with Cargo arguments after `--`:
 cargo no-alloc -- build
 ```
 
-See [`docs/usage.md`](docs/usage.md) for the full command-line and
-configuration reference.
+Full reference: [`docs/usage.md`](docs/usage.md).
 
 ## Guarantee and limitations
 
@@ -53,9 +51,9 @@ without MIR) are rejected, never assumed safe. By default the guarantee is
 standard-library panic entry point (`unwrap_failed`, `panic_fmt`, ...) and at
 bounds and overflow checks. Pass `--strict` to check panic paths too; it
 rebuilds the standard library so panics lower to a bare abort, which takes
-minutes. The boundary is MIR, not machine code, so symbols
-the backend synthesizes are assumed to be the platform's. See
-[`docs/guarantees.md`](docs/guarantees.md) for the full statement.
+minutes. The boundary is MIR, not machine code, so symbols the backend
+synthesizes are assumed to be the platform's. Full statement:
+[`docs/guarantees.md`](docs/guarantees.md).
 
 ## Documentation
 
@@ -64,7 +62,6 @@ the backend synthesizes are assumed to be the platform's. See
 - [Iterators](docs/iterators.md): which iterator patterns pass, measured
 - [Design](docs/design.md)
 - [Contributing](CONTRIBUTING.md)
-- [Architecture decision records](adr/)
 
 ## License
 

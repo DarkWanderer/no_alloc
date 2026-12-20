@@ -53,9 +53,10 @@ impl DriverEnv<'_> {
         // else the driver needs from `cargo-no-alloc` itself.
         command.env("NO_ALLOC_ALL_CRATES", scope.driver_flag());
         command.env("NO_ALLOC_BUILD_STD", flag(std_mode.rebuilds_std()));
-        // The traversal's panic-path mode (ADR 0008). Derived from the same
-        // `StdMode` that injects the strategy, so the analysis cannot be
-        // strict over a sysroot that was not rebuilt to abort.
+        // The traversal's panic-path mode (docs/guarantees.md, 'Why panic paths
+        // are out of scope by default'). Derived from the same `StdMode` that
+        // injects the strategy, so the analysis cannot be strict over a sysroot
+        // that was not rebuilt to abort.
         command.env(
             "NO_ALLOC_STRICT",
             flag(std_mode.panic_paths() == PanicPaths::Checked),

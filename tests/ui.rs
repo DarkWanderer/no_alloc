@@ -341,12 +341,12 @@ fn ui_matrix() {
     assert!(failures.is_empty(), "\n\n{}\n", failures.join("\n\n"));
 }
 
-/// The zero-footprint claim (ADR 0002): `#[no_alloc_check::no_alloc]` on stable,
-/// with no checker involved at all, must compile clean — no
-/// `feature(register_tool)` residue, no restriction on what the function
-/// actually does. Uses `direct_alloc` deliberately: a function the checker
-/// *would* flag, to prove the marker imposes nothing outside the checker
-/// build.
+/// The zero-footprint claim (docs/design.md, 'Why a cfg-gated tool attribute'):
+/// `#[no_alloc_check::no_alloc]` on stable, with no checker involved at all,
+/// must compile clean — no `feature(register_tool)` residue, no restriction on
+/// what the function actually does. Uses `direct_alloc` deliberately: a
+/// function the checker *would* flag, to prove the marker imposes nothing
+/// outside the checker build.
 #[test]
 fn stable_build_has_zero_footprint() {
     let case_dir = ui_dir().join("direct_alloc");
@@ -506,8 +506,9 @@ fn rejects_check_and_forwards_test_runner_arguments() {
 
 /// Cargo builds tests under `panic=unwind` whatever the profile says, which
 /// used to reject every `Assert` and every unwrap. With panic paths out of
-/// scope by default (ADR 0008), the test build of code that indexes,
-/// unwraps and iterates is checkable and passes like the ordinary build.
+/// scope by default (docs/guarantees.md, 'Why panic paths are out of scope by
+/// default'), the test build of code that indexes, unwraps and iterates is
+/// checkable and passes like the ordinary build.
 #[test]
 fn test_mode_checks_panicking_code_by_default() {
     let _guard = CHECKER_TEST_LOCK
@@ -592,13 +593,14 @@ fn environment_interfaces_encoded_flags_and_all_crates_work() {
 
 /// `pure_arith`'s `--all-crates` case above only proves the flag doesn't
 /// *break* a build with no non-workspace markers to find — it would pass
-/// identically if `--all-crates` were a silent no-op (ADR 0004 flags this
-/// gap explicitly). This test proves the flag actually changes what gets
-/// instrumented: `all_crates_marker` depends on `all_crates_dep` (a sibling
-/// fixture, not a member of `all_crates_marker`'s own single-crate
-/// workspace) whose `#[no_alloc]` marker allocates. `ui_matrix` already
-/// covers the default-flags run (`all_crates_marker/expected.json` records
-/// zero checked roots); this covers the `--all-crates` run finding it.
+/// identically if `--all-crates` were a silent no-op (docs/design.md, 'Why
+/// roots are discovered at mono sites' flags this gap explicitly). This test
+/// proves the flag actually changes what gets instrumented: `all_crates_marker`
+/// depends on `all_crates_dep` (a sibling fixture, not a member of
+/// `all_crates_marker`'s own single-crate workspace) whose `#[no_alloc]` marker
+/// allocates. `ui_matrix` already covers the default-flags run
+/// (`all_crates_marker/expected.json` records zero checked roots); this covers
+/// the `--all-crates` run finding it.
 #[test]
 fn all_crates_flag_instruments_non_workspace_markers() {
     let _guard = CHECKER_TEST_LOCK

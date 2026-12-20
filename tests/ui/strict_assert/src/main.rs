@@ -1,5 +1,5 @@
-//! Under `--strict` an `Assert` terminator is not a carve-out (ADR 0006,
-//! ADR 0008): a failing assertion lowers to a call to a core panic lang
+//! Under `--strict` an `Assert` terminator is not a carve-out
+//! (docs/design.md, 'Terminator classification'): a failing assertion lowers to a call to a core panic lang
 //! item (`panic_bounds_check`, `panic_const_add_overflow`, ...), and that
 //! call is resolved and walked like any other. Each root passes because
 //! the lang item it reaches is `abort` in this mode, not because the

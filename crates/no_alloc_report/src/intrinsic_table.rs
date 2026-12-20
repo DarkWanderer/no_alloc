@@ -4,13 +4,14 @@
 //! A `#[rustc_intrinsic]` callee is *not* an unresolved edge. `try_resolve`
 //! resolved it exactly, to `InstanceKind::Intrinsic`; what it lacks is a MIR
 //! body, because the body lives in the compiler's backend rather than in
-//! Rust source. Treating that as "unresolved, therefore reject" (which is
-//! what this traversal did before) is the wrong reading of ADR 0003: there
-//! is nothing here to be uncertain about, and the rejection is what made
-//! *every* iterator over a slice unverifiable — a panic path compiled under
-//! `panic = "immediate-abort"` bottoms out in `intrinsics::abort_immediate`, and the
-//! optimizer hints around `unlikely` bottom out in `intrinsics::cold_path`.
-//! See ADR 0005.
+//! Rust source. Treating that as "unresolved, therefore reject" (which is what
+//! this traversal did before) is the wrong reading of reject-don't-assume
+//! (docs/design.md, 'Why unresolved edges reject'): there is nothing here to be
+//! uncertain about, and the rejection is what made *every* iterator over a
+//! slice unverifiable — a panic path compiled under `panic = "immediate-abort"`
+//! bottoms out in `intrinsics::abort_immediate`, and the optimizer hints around
+//! `unlikely` bottom out in `intrinsics::cold_path`. See docs/design.md, 'Why
+//! intrinsics are classified, not rejected'.
 //!
 //! So intrinsics are classified, not assumed, and the classification is an
 //! allowlist: an intrinsic named here lowers to machine instructions, an
@@ -18,7 +19,7 @@
 //! `memcmp`, `powf`, `__addtf3`, ...) — never to a call into Rust code that
 //! the traversal could have walked instead. Anything not named here still
 //! rejects, so a new intrinsic in a future toolchain is rejected until
-//! someone has looked at it — the same direction of failure ADR 0003 asks
+//! someone has looked at it — the same direction of failure reject-don't-assume asks
 //! for everywhere else.
 //!
 //! One caveat, and it is the whole tool's rather than this table's: where
@@ -27,7 +28,8 @@
 //! see it, because no such call exists in MIR to follow. Nothing about
 //! intrinsics is special here: an ordinary struct move emits
 //! `llvm.memcpy` and reaches the `memcpy` symbol with nothing in MIR at
-//! all. ADR 0005 records the boundary; treating the intrinsic half of it as
+//! all. docs/guarantees.md, 'Why not reject libcall-backed intrinsics', records
+//! the boundary; treating the intrinsic half of it as
 //! a rejection would not close it, only make the tool inconsistent about
 //! which half it reports.
 //!
@@ -47,7 +49,7 @@
 //! Matching is on `IntrinsicDef::name`, which is the compiler's own dispatch
 //! key for the intrinsic (`rustc_codegen_ssa` selects the lowering by this
 //! exact symbol) — it is the intrinsic's identity, not a guess derived from
-//! a linker symbol, and so is not the symbol-name matching ADR 0003 rules
+//! a linker symbol, and so is not the symbol-name matching the traversal rules
 //! out for allocator detection.
 //!
 //! The table lives in this crate rather than in `no_alloc_analysis` for the
@@ -329,7 +331,7 @@ mod tests {
         }
     }
 
-    /// Families ADR 0005 leaves out because the table has not audited their
+    /// Families left out because the table has not audited their
     /// lowering. Names are checked against the pinned toolchain's
     /// `core::intrinsics` (`va_start` does not exist there, so it is not
     /// listed).
@@ -373,9 +375,9 @@ mod tests {
 
     /// `abort_immediate` is where every panic goes under `panic = "immediate-abort"`,
     /// and `cold_path` is what the hint around an overflow check lowers to.
-    /// Between them they are the whole reason a slice iterator can be
-    /// checked at all (ADR 0005) — a regression here silently takes the
-    /// iterator subset back out.
+    /// Between them they are the whole reason a slice iterator can be checked
+    /// at all (docs/design.md, 'Why intrinsics are classified, not rejected') —
+    /// a regression here silently takes the iterator subset back out.
     #[test]
     fn the_intrinsics_that_unblock_iterators_are_in_the_table() {
         assert!(intrinsic_cannot_reach_allocator("abort_immediate"));

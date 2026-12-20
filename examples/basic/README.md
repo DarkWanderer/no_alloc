@@ -1,11 +1,11 @@
 # basic
 
-A minimal crate demonstrating `no_alloc` on two functions:
+A minimal crate with two `#[no_alloc]` functions:
 
 - `safe_sum` — destructures a fixed-size array (`let [a, b, c] = *buf;`) and
   sums the elements. Passes.
-- `unsafe_alloc` — calls `Box::new`. Flagged as a violation, with the full
-  call chain down to the allocator.
+- `unsafe_alloc` — calls `Box::new`. Reported as a violation, with the call
+  chain down to the allocator.
 
 ## Run
 
@@ -24,7 +24,7 @@ above also passes: the slice iterator's `next()` goes through an
 `unchecked_sub` precondition check that calls
 `core::panicking::panic_nounwind_fmt`, which is a panic entry point, and
 panic paths are out of scope by default
-([ADR 0008](../../adr/0008-panic-paths-out-of-scope-by-default.md)).
+([why](../../docs/guarantees.md#why-panic-paths-are-out-of-scope-by-default)).
 
 Run it as `cargo no-alloc --strict -- build` to check panic paths as well:
 the standard library is rebuilt so panics lower to a bare `abort()`, and the
