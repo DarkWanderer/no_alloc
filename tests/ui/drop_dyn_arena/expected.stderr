@@ -10,16 +10,16 @@ note: via `std::ptr::drop_in_place::<dyn Greet>`
  31 |         std::ptr::drop_in_place(value);
     |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 note: via `std::ptr::drop_glue::<dyn Greet> - shim(Some(dyn Greet))`
-   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:839:14
+   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:848:14
     |
-839 |     unsafe { drop_glue(&mut *to_drop) }
+848 |     unsafe { drop_glue(&mut *to_drop) }
     |              ^^^^^^^^^^^^^^^^^^^^^^^^
 note: `dyn` value dropped here
-   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:844:1
+   --> <sysroot>/lib/rustlib/src/rust/library/core/src/ptr/mod.rs:853:1
     |
-844 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
-845 | | where
-846 | |     T: [const] Destruct,
+853 | / pub(crate) const unsafe fn drop_glue<T: PointeeSized>(_: &mut T)
+854 | | where
+855 | |     T: [const] Destruct,
     | |________________________^
 
 error: could not compile `drop_dyn_arena` (bin "drop_dyn_arena") due to 1 previous error

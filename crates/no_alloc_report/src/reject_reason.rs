@@ -33,6 +33,10 @@ pub enum RejectReason {
     ThreadLocalAccess,
     CoroutineClosureShim,
     AsyncDropGlue,
+    /// A `ShimKind` whose synthesized body has not been audited.
+    UnauditedShim {
+        kind: String,
+    },
     /// `Instance::try_resolve` found nothing for a `FnDef` callee.
     CalleeUnresolved {
         path: String,
@@ -78,6 +82,9 @@ impl fmt::Display for RejectReason {
                 "coroutine-closure construction shim is not yet audited by this tool",
             ),
             Self::AsyncDropGlue => f.write_str("async drop glue is not yet audited by this tool"),
+            Self::UnauditedShim { kind } => {
+                write!(f, "`{kind}` shim is not yet audited by this tool")
+            }
             Self::CalleeUnresolved { path } => write!(
                 f,
                 "callee `{path}` could not be resolved to a concrete implementation"
@@ -157,6 +164,12 @@ mod tests {
             (
                 RejectReason::AsyncDropGlue,
                 "async drop glue is not yet audited by this tool",
+            ),
+            (
+                RejectReason::UnauditedShim {
+                    kind: s("FnStaticAsPtr"),
+                },
+                "`FnStaticAsPtr` shim is not yet audited by this tool",
             ),
             (
                 RejectReason::CalleeUnresolved { path: s("a::f") },

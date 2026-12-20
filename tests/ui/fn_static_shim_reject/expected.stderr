@@ -1,0 +1,13 @@
+error: no_alloc: this function has an unresolved call (`FnStaticAsPtr` shim is not yet audited by this tool)
+  --> src/main.rs:13:1
+   |
+13 | fn as_fn_root(x: u32) -> u32 {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+note: via `<fn(u32) -> u32 {double} as std::ops::FnStatic>::as_fn - shim(fn(u32) -> u32 {double})`
+  --> src/main.rs:14:20
+   |
+14 |     let _pointer = FnStatic::as_fn(double);
+   |                    ^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `fn_static_shim_reject` (bin "fn_static_shim_reject") due to 1 previous error

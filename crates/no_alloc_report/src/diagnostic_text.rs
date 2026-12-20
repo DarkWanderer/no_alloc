@@ -83,7 +83,8 @@ pub fn site_note(reason: &RejectReason) -> Option<&'static str> {
         | RejectReason::NoMirBody
         | RejectReason::ExplicitLinkage
         | RejectReason::CoroutineClosureShim
-        | RejectReason::AsyncDropGlue => None,
+        | RejectReason::AsyncDropGlue
+        | RejectReason::UnauditedShim { .. } => None,
     }
 }
 

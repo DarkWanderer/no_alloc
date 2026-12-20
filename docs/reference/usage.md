@@ -15,9 +15,9 @@ cargo no-alloc [--all-crates] [--build-std] [--strict]
                [--warn-only] [--root PATH]... -- [build|test] [CARGO_ARGS...]
 ```
 
-The checker runs under `nightly-2026-10-31`, installed with the `rustc-dev`
+The checker runs under `nightly-2026-12-20`, installed with the `rustc-dev`
 and `rust-src` components (`llvm-tools-preview` is not needed). Select it with
-`cargo +nightly-2026-10-31 no-alloc ...` or the project's
+`cargo +nightly-2026-12-20 no-alloc ...` or the project's
 `rust-toolchain.toml`; on a mismatch the error prints the `rustup` command
 that installs it.
 

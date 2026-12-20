@@ -56,7 +56,7 @@ use rustc_middle::mir::{
     Body, Location, Place, ProjectionElem, Rvalue, StatementKind, TerminatorKind,
 };
 use rustc_middle::ty::layout::ValidityRequirement;
-use rustc_middle::ty::{self, Instance, InstanceKind, ShimKind, TyCtxt};
+use rustc_middle::ty::{self, Instance, InstanceKind, Intrinsic, ShimKind, TyCtxt};
 use rustc_span::Span;
 use std::collections::HashSet;
 
@@ -191,12 +191,18 @@ fn visit<'tcx>(
             // by mistake still gets the per-instantiation check: these
             // intrinsics lower to a `panic_nounwind` call for a failing
             // instantiation, which a name-only table cannot express.
-            Some(intrinsic)
-                if let Some(requirement) = ValidityRequirement::from_intrinsic(intrinsic.name) =>
-            {
-                classify_validity_assertion(tcx, instance, intrinsic, requirement, stack)
+            Some(ty::IntrinsicDef {
+                name: Intrinsic::Rustc(name),
+                ..
+            }) if let Some(requirement) = ValidityRequirement::from_rustc_intrinsic(name) => {
+                classify_validity_assertion(tcx, instance, name, requirement, stack)
             }
-            Some(intrinsic) if intrinsic_cannot_reach_allocator(intrinsic.name.as_str()) => {
+            Some(
+                intrinsic @ ty::IntrinsicDef {
+                    name: Intrinsic::Rustc(name),
+                    ..
+                },
+            ) if intrinsic_cannot_reach_allocator(name.as_str()) => {
                 // An intrinsic has no body of its own; `local` was passed
                 // down unchanged from the body whose MIR contains the call.
                 match codegen_fallback(tcx, local, instance, intrinsic) {
@@ -214,10 +220,24 @@ fn visit<'tcx>(
                     None => None,
                 }
             }
-            Some(intrinsic) => Some(Finding::rejected(
+            Some(ty::IntrinsicDef {
+                name: Intrinsic::Rustc(name),
+                ..
+            }) => Some(Finding::rejected(
                 stack,
                 RejectReason::IntrinsicNotInTable {
-                    name: intrinsic.name.to_string(),
+                    name: name.to_string(),
+                },
+            )),
+            // `#[rustc_intrinsic(llvm = "...")]`: lowered straight to the
+            // named LLVM intrinsic, which the table has not audited.
+            Some(ty::IntrinsicDef {
+                name: Intrinsic::Backend { llvm },
+                ..
+            }) => Some(Finding::rejected(
+                stack,
+                RejectReason::IntrinsicNotInTable {
+                    name: llvm.to_string(),
                 },
             )),
             // `InstanceKind::Intrinsic` without an `IntrinsicDef` shouldn't
@@ -253,7 +273,7 @@ fn visit<'tcx>(
 
     for bb in body.basic_blocks.iter() {
         let mut edges = classify_statements(&bb.statements);
-        let terminator = bb.terminator();
+        let terminator = &bb.terminator;
         edges.extend(classify_terminator(
             walk,
             instance,
@@ -324,7 +344,7 @@ fn visit<'tcx>(
 ///
 /// Other session reads in this traversal, and why they are not subject to
 /// the per-caller concern `swap_lowered_in_place` handles:
-/// - `panic_strategy` and `replaced_intrinsics`: one value per build graph.
+/// - `panic_strategy` and `replaced_rustc_intrinsics`: one value per build graph.
 ///   rustc refuses to link crates with incompatible panic strategies, and
 ///   the replaced-intrinsics set is a property of the codegen backend, not
 ///   of a package profile.
@@ -344,9 +364,15 @@ fn codegen_fallback<'tcx>(
 ) -> Option<Instance<'tcx>> {
     let force = tcx.sess.opts.unstable_opts.force_intrinsic_fallback;
     let may_use_fallback = !intrinsic.must_be_overridden
-        && (force || !tcx.sess.replaced_intrinsics.contains(&intrinsic.name))
+        && (force || !is_replaced(tcx, intrinsic.name))
         && (force || !swap_lowered_in_place(tcx, caller_local, instance, intrinsic));
     may_use_fallback.then(|| Instance::new_raw(instance.def_id(), instance.args))
+}
+
+/// The collector's `intrinsic_is_replaced`: only a Rust intrinsic can be in
+/// the backend's replaced set.
+fn is_replaced(tcx: TyCtxt<'_>, name: Intrinsic) -> bool {
+    matches!(name, Intrinsic::Rustc(name) if tcx.sess.replaced_rustc_intrinsics.contains(&name))
 }
 
 /// `codegen_intrinsic_call`'s one per-instantiation choice among the
@@ -380,7 +406,7 @@ fn swap_lowered_in_place<'tcx>(
     instance: Instance<'tcx>,
     intrinsic: ty::IntrinsicDef,
 ) -> bool {
-    if intrinsic.name != rustc_span::sym::typed_swap_nonoverlapping {
+    if intrinsic.name != Intrinsic::Rustc(rustc_span::sym::typed_swap_nonoverlapping) {
         return false;
     }
     let typing_env = ty::TypingEnv::fully_monomorphized();
@@ -410,7 +436,7 @@ fn swap_lowered_in_place<'tcx>(
 fn classify_validity_assertion<'tcx>(
     tcx: TyCtxt<'tcx>,
     instance: Instance<'tcx>,
-    intrinsic: ty::IntrinsicDef,
+    intrinsic: rustc_span::Symbol,
     requirement: ValidityRequirement,
     stack: &[(Instance<'tcx>, Span)],
 ) -> Option<Finding<'tcx>> {
@@ -425,7 +451,7 @@ fn classify_validity_assertion<'tcx>(
     Some(Finding::rejected(
         stack,
         RejectReason::ValidityAssertionFails {
-            intrinsic: intrinsic.name.to_string(),
+            intrinsic: intrinsic.to_string(),
             ty: ty.to_string(),
         },
     ))
@@ -538,7 +564,7 @@ fn resolve_shim_body<'tcx>(
         | ShimKind::ClosureOnce { .. }
         | ShimKind::DropGlue(..)
         | ShimKind::Clone(..)
-        | ShimKind::FnPtrAsPtr(..)
+        | ShimKind::FnAddrAsPtr(..)
         | ShimKind::FnPtrFromPtr(..) => Ok(tcx.instance_mir(instance.def)),
         // TLS access can lower to a runtime call that has no MIR callee.
         ShimKind::ThreadLocal(_) => Err(RejectReason::ThreadLocalAccess),
@@ -547,6 +573,12 @@ fn resolve_shim_body<'tcx>(
         ShimKind::FutureDropPoll(..)
         | ShimKind::AsyncDropGlue(..)
         | ShimKind::AsyncDropGlueCtor(..) => Err(RejectReason::AsyncDropGlue),
+        ShimKind::FnStaticInstance(..) => Err(RejectReason::UnauditedShim {
+            kind: "FnStaticInstance".to_string(),
+        }),
+        ShimKind::FnStaticAsPtr(..) => Err(RejectReason::UnauditedShim {
+            kind: "FnStaticAsPtr".to_string(),
+        }),
     }
 }
 
@@ -574,7 +606,11 @@ fn resolve_shim_body<'tcx>(
 /// `Rvalue`, `FakeRead`, `SetDiscriminant`, `StorageLive`/`StorageDead`,
 /// `PlaceMention`, `AscribeUserType`, `Coverage`, `ConstEvalCounter`, `Nop`,
 /// `BackwardIncompatibleDropHint`) were checked against their doc comments
-/// in `rustc_middle::mir::syntax` and confirmed call-free.
+/// in `rustc_middle::mir::syntax` and confirmed call-free. `StorageAlloc`
+/// was audited on its own because the MIR inliner inserts one after every
+/// inlined call site, so precompiled std MIR is full of them: it only gives
+/// a live local backing storage, and `rustc_codegen_ssa`'s
+/// `codegen_statement` lowers it to nothing.
 ///
 /// Both matches below name every variant instead of falling back to `_`, on
 /// purpose: a `_` arm would keep compiling — and silently return `None`, the
@@ -614,7 +650,8 @@ fn classify_statements<'tcx>(statements: &[rustc_middle::mir::Statement<'tcx>]) 
             | StatementKind::Intrinsic(..)
             | StatementKind::ConstEvalCounter
             | StatementKind::Nop
-            | StatementKind::BackwardIncompatibleDropHint { .. } => None,
+            | StatementKind::BackwardIncompatibleDropHint { .. }
+            | StatementKind::StorageAlloc(..) => None,
         })
         .collect()
 }
@@ -645,7 +682,7 @@ fn classify_terminator<'tcx>(
                 typing_env,
                 ty::EarlyBinder::bind(tcx, func.ty(body, tcx)),
             );
-            match *callee_ty.kind() {
+            match callee_ty.kind() {
                 // `no_bound_vars` holds for anything reached from a
                 // monomorphized root; rejecting rather than unwrapping keeps
                 // a surprise here a finding instead of an ICE.

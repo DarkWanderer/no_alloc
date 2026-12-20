@@ -11,7 +11,7 @@
 - `cargo-no-alloc` installs both `cargo-no-alloc` and `no-alloc-driver`.
 
 The macro and report crates have no rustc-private dependency. The driver and
-analysis require exactly `nightly-2026-10-31` and Linux.
+analysis require exactly `nightly-2026-12-20` and Linux.
 
 ### Why a cfg-gated tool attribute
 

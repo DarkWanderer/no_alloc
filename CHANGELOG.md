@@ -9,9 +9,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The pinned toolchain moved from `nightly-2026-10-31` to
+  `nightly-2026-12-20` (rustc 1.103.0-nightly, `1e69bab43`). Users must
+  reinstall the toolchain:
+  `rustup toolchain install nightly-2026-12-20 --component rustc-dev,rust-src`.
+  Driver changes for the new compiler internals: `IntrinsicDef::name` became
+  an `Intrinsic` enum (a Rust intrinsic or a new backend
+  `#[rustc_intrinsic(llvm = ...)]` intrinsic, which rejects), the backend's
+  replaced set became `replaced_rustc_intrinsics`, the `FnPtrAsPtr` shim
+  became `FnAddrAsPtr` and also reifies function items and closures (still
+  traversed: its body is casts), the new `FnStaticInstance` and
+  `FnStaticAsPtr` shims reject as not audited, and the new `StorageAlloc`
+  statement, which the MIR inliner inserts after every inlined call, is
+  classified call-free (it codegens to nothing).
+- Audited the panic table and the intrinsic table against the new sysroot:
+  every entry still exists with the same signature and lowering; no entry
+  changed.
 - Setup errors now print their fix. A toolchain mismatch prints the
-  `rustup toolchain install nightly-2026-10-31 --component rustc-dev,rust-src`
-  and `cargo +nightly-2026-10-31 no-alloc ...` commands; a missing component
+  `rustup toolchain install nightly-2026-12-20 --component rustc-dev,rust-src`
+  and `cargo +nightly-2026-12-20 no-alloc ...` commands; a missing component
   at install prints the `rustup component add` command; an unknown checker
   option points to `cargo no-alloc --help`; the `RUSTC_WRAPPER` refusal says
   to unset the variable for the run.
@@ -50,7 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - The README quick start failed in a crate that does not pin the nightly; it
-  now runs `cargo +nightly-2026-10-31 no-alloc -- build`.
+  now runs `cargo +nightly-2026-12-20 no-alloc -- build`.
 - The report and lock live in Cargo's target directory as reported by
   `cargo metadata` (honouring workspaces, `CARGO_TARGET_DIR` and
   `build.target-dir`). Running from a workspace member previously wrote a

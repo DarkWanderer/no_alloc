@@ -46,11 +46,12 @@
 //! requirement (see [`is_layout_query`]); and the SIMD, GPU, `va_*`, and
 //! `rustc_peek` families, which this table has not audited.
 //!
-//! Matching is on `IntrinsicDef::name`, which is the compiler's own dispatch
-//! key for the intrinsic (`rustc_codegen_ssa` selects the lowering by this
-//! exact symbol) — it is the intrinsic's identity, not a guess derived from
-//! a linker symbol, and so is not the symbol-name matching the traversal rules
-//! out for allocator detection.
+//! Matching is on the `Intrinsic::Rustc` name in `IntrinsicDef::name`, which
+//! is the compiler's own dispatch key for the intrinsic (`rustc_codegen_ssa`
+//! selects the lowering by this exact symbol) — it is the intrinsic's
+//! identity, not a guess derived from a linker symbol, and so is not the
+//! symbol-name matching the traversal rules out for allocator detection. A
+//! backend intrinsic (`Intrinsic::Backend`) never reaches this table.
 //!
 //! The table lives in this crate rather than in `no_alloc_analysis` for the
 //! same reason [`crate::parse_root_spec`] does: it is a pure function of a
@@ -59,7 +60,7 @@
 
 /// Whether an intrinsic's lowering provably contains no call into Rust code,
 /// and so cannot reach the global allocator. `name` is the intrinsic's name
-/// as the compiler knows it (`rustc_middle::ty::IntrinsicDef::name`), e.g.
+/// as the compiler knows it (`rustc_middle::ty::Intrinsic::Rustc`), e.g.
 /// `"abort_immediate"` — not a path and not a mangled symbol.
 pub fn intrinsic_cannot_reach_allocator(name: &str) -> bool {
     is_control_or_hint(name)
@@ -167,7 +168,7 @@ fn is_memory_primitive(name: &str) -> bool {
 ///
 /// `integer_min` and `integer_max` (behind `Ord::min`/`max` for integers)
 /// are lowered in the same arm as `saturating_add`/`saturating_sub`
-/// (`rustc_codegen_llvm::intrinsic`, rust-lang/rust 92b5b8c87) to a direct
+/// (`rustc_codegen_llvm::intrinsic`, rust-lang/rust 1e69bab43) to a direct
 /// `llvm.umin`/`smin`/`umax`/`smax` call; no Rust code is called. They are
 /// `#[rustc_nounwind]` and their library fallback is a pure comparison.
 fn is_integer_arithmetic(name: &str) -> bool {

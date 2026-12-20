@@ -61,7 +61,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
-          toolchain: nightly-2026-10-31
+          toolchain: nightly-2026-12-20
           components: rustc-dev,rust-src,llvm-tools-preview
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -102,7 +102,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
-          toolchain: nightly-2026-10-31
+          toolchain: nightly-2026-12-20
           components: rustc-dev,rust-src,llvm-tools-preview
 
       - name: Authenticate with crates.io

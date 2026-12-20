@@ -1,0 +1,38 @@
+{
+  "roots": [
+    {
+      "root": "fn_static_shim_reject::as_fn_root",
+      "instance": "as_fn_root",
+      "verdict": {
+        "kind": "rejected",
+        "chain": [
+          {
+            "def_path": "as_fn_root",
+            "instance": "as_fn_root",
+            "span": null
+          },
+          {
+            "def_path": "std::ops::FnStatic::as_fn",
+            "instance": "<fn(u32) -> u32 {double} as std::ops::FnStatic>::as_fn - shim(fn(u32) -> u32 {double})",
+            "span": null
+          }
+        ],
+        "reason": "`FnStaticAsPtr` shim is not yet audited by this tool"
+      },
+      "environment": {
+        "panic_strategy": "abort",
+        "panic_paths": "out_of_scope",
+        "opt_level": "No",
+        "mir_opt_level": 1,
+        "overflow_checks": true,
+        "debug_assertions": true,
+        "target_triple": "<host>",
+        "rustc_version": "1.103.0-nightly (1e69bab43 2026-12-19)",
+        "all_crates": false,
+        "build_std": false
+      }
+    }
+  ],
+  "panic_strategy": "abort",
+  "schema_version": 3
+}

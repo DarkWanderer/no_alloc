@@ -5,15 +5,15 @@
 // between the two checks as it moves.
 
 /// The rustup name of the pinned toolchain, as every message prints it.
-const PINNED_TOOLCHAIN: &str = "nightly-2026-10-31";
+const PINNED_TOOLCHAIN: &str = "nightly-2026-12-20";
 
 /// What a user installs: `rustc-dev` to link the driver, `rust-src` for
 /// `--build-std`/`--strict`. Not `llvm-tools-preview`: it only adds LLVM
 /// command-line tools (`llvm-cov`, ...), which the checker never runs.
 const USER_COMPONENTS: &[&str] = &["rustc-dev", "rust-src"];
 
-const EXPECTED_RELEASE: &str = "release: 1.101.0-nightly";
-const EXPECTED_COMMIT_HASH: &str = "commit-hash: 92b5b8c87";
+const EXPECTED_RELEASE: &str = "release: 1.103.0-nightly";
+const EXPECTED_COMMIT_HASH: &str = "commit-hash: 1e69bab43";
 const EXPECTED_HOST_SUBSTR: &str = "linux";
 
 /// `version` is the full `rustc -vV` output; `host` is the value of its
