@@ -19,7 +19,9 @@
 //! non-default checker configuration (see `strict_iterator`), and a
 //! `checker-env` file — `NAME=value` per line, set after the harness's own
 //! scrubbing — for a fixture whose subject is a refusal caused by the
-//! caller's environment (see `refused_rustc_wrapper`).
+//! caller's environment (see `refused_rustc_wrapper`). The exit code must be
+//! 0 for a passing report and 1 otherwise, unless an `expected-exit` file
+//! names another (a refusal or a failed build exits 2).
 //!
 //! Requires `cargo build --workspace` to have already produced
 //! `cargo-no-alloc`/`no-alloc-driver` in `target/<profile>/` — a plain
@@ -126,10 +128,6 @@ fn diagnostic_only(stderr: &str, case_dir: &Path) -> String {
         // Printed only when another job was still running at the moment a
         // multi-crate build failed, so it comes and goes with scheduling.
         "warning: build failed, waiting for other jobs to finish",
-        "no_alloc: checked",
-        "Error: cargo exited with exit status",
-        "Error: Cargo exited with exit status",
-        "Error: no_alloc check failed",
     ];
     let filtered = stderr
         .lines()
@@ -138,10 +136,17 @@ fn diagnostic_only(stderr: &str, case_dir: &Path) -> String {
             !CARGO_NOISE_PREFIXES
                 .iter()
                 .any(|prefix| trimmed.starts_with(prefix))
+                // The summary line names the absolute report path; its
+                // content is asserted by `summary_line_ends_the_run`.
+                && !is_summary_line(trimmed)
         })
         .collect::<Vec<_>>()
         .join("\n");
     scrub_case_dir(&filtered.replace(sysroot(), "<sysroot>"), case_dir)
+}
+
+fn is_summary_line(line: &str) -> bool {
+    line.starts_with("no_alloc: ") && line.contains("; report: ")
 }
 
 /// Checker messages about the case's own configuration (a `.cargo/config.toml`
@@ -226,6 +231,18 @@ fn checker_env(case_dir: &Path) -> Vec<(String, String)> {
         .collect()
 }
 
+/// The exit code a case must end with: from `expected-exit` if present, else
+/// 0 for a passing report and 1 (findings) for a failing one.
+fn expected_exit(case_dir: &Path, report: &Report) -> Result<i32, String> {
+    match fs::read_to_string(case_dir.join("expected-exit")) {
+        Ok(contents) => contents
+            .trim()
+            .parse()
+            .map_err(|e| format!("expected-exit is not a number: {e}")),
+        Err(_) => Ok(if report.is_success() { 0 } else { 1 }),
+    }
+}
+
 fn run_case(bin: &Path, case_dir: &Path, bless: bool) -> Result<(), String> {
     let target_dir = case_dir.join("target/no-alloc");
     let _ = fs::remove_dir_all(&target_dir);
@@ -278,7 +295,7 @@ fn run_case(bin: &Path, case_dir: &Path, bless: bool) -> Result<(), String> {
     } else {
         Report::default()
     };
-    let should_succeed = report.is_success();
+    let expected_code = expected_exit(case_dir, &report)?;
     let normalized = normalize(report, case_dir);
 
     let expected_json_path = case_dir.join("expected.json");
@@ -299,9 +316,9 @@ fn run_case(bin: &Path, case_dir: &Path, bless: bool) -> Result<(), String> {
         }
     }
 
-    if output.status.success() != should_succeed {
+    if output.status.code() != Some(expected_code) {
         return Err(format!(
-            "cargo exit status ({:?}) doesn't match report.json verdicts (expected success={should_succeed})",
+            "exit status {:?} doesn't match the expected exit code {expected_code}",
             output.status
         ));
     }
@@ -417,7 +434,7 @@ fn cached_warn_only_does_not_hide_strict_failure() {
     let report_path = ui_dir().join("direct_alloc/target/no-alloc/report.json");
     let warning_report = fs::read(&report_path).unwrap();
     let strict = checker("direct_alloc", &["--", "build"]);
-    assert!(!strict.status.success());
+    assert_eq!(strict.status.code(), Some(1));
     assert_eq!(warning_report, fs::read(&report_path).unwrap());
     let report: Report = serde_json::from_reader(fs::File::open(report_path).unwrap()).unwrap();
     assert!(!report.is_success());
@@ -473,14 +490,14 @@ fn unmatched_and_non_function_roots_are_reported() {
         .any(|root| root.root == "pure_arith::selected"));
 
     let unmatched = checker("pure_arith", &["--root", "missing::root", "--", "build"]);
-    assert!(!unmatched.status.success());
+    assert_eq!(unmatched.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&unmatched.stderr).contains("did not match any item"));
 
     let non_function = checker(
         "pure_arith",
         &["--root", "pure_arith::VALUE", "--", "build"],
     );
-    assert!(!non_function.status.success());
+    assert_eq!(non_function.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&non_function.stderr).contains("is not a function"));
 
     let warning = checker(
@@ -495,7 +512,11 @@ fn rejects_check_and_forwards_test_runner_arguments() {
     let _guard = CHECKER_TEST_LOCK
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    assert!(!checker("pure_arith", &["--", "check"]).status.success());
+    assert_eq!(
+        checker("pure_arith", &["--", "check"]).status.code(),
+        Some(2),
+        "a usage error did not complete the check"
+    );
     let test = checker("pure_arith", &["--", "test", "--", "--list"]);
     assert!(
         test.status.success(),
@@ -623,7 +644,7 @@ fn all_crates_flag_instruments_non_workspace_markers() {
     );
 
     let all_crates = checker("all_crates_marker", &["--all-crates", "--", "build"]);
-    assert!(!all_crates.status.success());
+    assert_eq!(all_crates.status.code(), Some(1));
     let all_crates_report: Report = serde_json::from_reader(
         fs::File::open(ui_dir().join("all_crates_marker/target/no-alloc/report.json")).unwrap(),
     )
@@ -651,4 +672,70 @@ fn multi_crate_report_is_deterministic() {
     let second = checker("multi_crate", &["--", "build"]);
     assert!(second.status.success());
     assert_eq!(first_report, fs::read(report_path).unwrap());
+}
+
+/// The run ends with the checker's own summary naming the report, not with
+/// Cargo's exit status, when the only failure is a finding.
+#[test]
+fn summary_line_ends_the_run() {
+    let _guard = CHECKER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    for (case, code, summary) in [
+        (
+            "direct_alloc",
+            1,
+            "no_alloc: 1 finding(s) in 1 checked root instance(s)",
+        ),
+        (
+            "pure_arith",
+            0,
+            "no_alloc: 0 finding(s) in 1 checked root instance(s)",
+        ),
+    ] {
+        let output = checker(case, &["--", "build"]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(code), "{stderr}");
+        let report_path = ui_dir().join(case).join("target/no-alloc/report.json");
+        assert_eq!(
+            stderr.lines().last(),
+            Some(&*format!("{summary}; report: {}", report_path.display())),
+            "{stderr}"
+        );
+        assert!(!stderr.contains("exited with"), "{stderr}");
+    }
+}
+
+/// Run from a member, the report goes where Cargo's own output goes: the
+/// workspace's target directory, not one under the member.
+#[test]
+fn workspace_member_run_reports_in_the_workspace_target_dir(
+) -> Result<(), Box<dyn std::error::Error>> {
+    let _guard = CHECKER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let workspace = ui_dir().join("multi_crate");
+    let report_path = workspace.join("target/no-alloc/report.json");
+    let _ = fs::remove_file(&report_path);
+    let _ = fs::remove_dir_all(workspace.join("a/target"));
+    let output = hermetic_checker(cargo_no_alloc_bin())
+        .args(["--", "build", "-p", "multi_a"])
+        .current_dir(workspace.join("a"))
+        .output()?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{stderr}");
+    assert!(!workspace.join("a/target").exists(), "{stderr}");
+    let report: Report = serde_json::from_reader(fs::File::open(&report_path)?)?;
+    assert!(
+        report
+            .roots
+            .iter()
+            .any(|root| root.root == "multi_a::root_a"),
+        "{report:#?}"
+    );
+    assert!(
+        stderr.ends_with(&format!("; report: {}\n", report_path.display())),
+        "{stderr}"
+    );
+    Ok(())
 }

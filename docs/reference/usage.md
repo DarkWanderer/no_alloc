@@ -84,9 +84,31 @@ refusals. Cargo's `[env]` table fills any variable a spawned process leaves
 unset, hence the `NO_ALLOC_` refusal; the checker also sets every
 `NO_ALLOC_*` variable it uses explicitly.
 
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Checked, no findings. Includes findings downgraded by `--warn-only`, and a run that checked zero roots (see `warnings` below). |
+| 1 | Findings: a root reaches the allocator, a root is rejected, or a requested root is rejected or matched nothing. |
+| 2 | The check did not complete: argument error, refused toolchain, environment or configuration, a build that failed for a reason other than findings (compile error, build script, failing test under `-- test`), a mixed-sysroot rejection, or a report that could not be read or written. |
+
+A build Cargo fails is exit 1 only when the driver had a failing verdict to
+stop it on; under `--warn-only` the driver never stops the build, so a failed
+build is always 2. When findings and an unrelated compile error occur in
+different crates of one build, the exit code is 1.
+
+A run that produced a report ends with one line naming it:
+
+```text
+no_alloc: 1 finding(s) in 1 checked root instance(s); report: /path/to/target/no-alloc/report.json
+```
+
 ## Report
 
-The final deterministic report is written to `target/no-alloc/report.json`.
+The final deterministic report is written to `no-alloc/report.json` in
+Cargo's target directory (the workspace's `target/` unless
+`CARGO_TARGET_DIR` or `build.target-dir` says otherwise), found with
+`cargo metadata`; the lock is `no-alloc.lock` beside it.
 Its `warnings` list (omitted when empty) holds conditions that leave the exit
 code at 0 but are not a verified pass: a run that checked zero roots,
 including one where every root was `not_instantiated`.
@@ -110,8 +132,8 @@ default and goes to stderr.
 
 ## Clean rebuild on every run
 
-Every invocation runs `cargo clean` on the checker's target first, so every
-run is a from-scratch rebuild. This keeps Cargo's build cache from hiding a
+Every invocation runs `cargo clean --quiet` on the checker's target first,
+so every run is a from-scratch rebuild. This keeps Cargo's build cache from hiding a
 checker configuration change ([`design.md`](../architecture/design.md#invocation)), at the
 cost of full compile time on every run.
 

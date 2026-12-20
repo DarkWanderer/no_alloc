@@ -226,13 +226,10 @@ pub(crate) fn metadata_args(cargo_args: &[String]) -> Vec<String> {
     argv
 }
 
-/// `(manifest path, keys)` for every workspace member that sets a per-package
-/// target. Honours the build's `--manifest-path` and `--config` so it looks at
-/// the workspace the build will.
-pub(crate) fn workspace_per_package_targets(
-    cargo: &OsString,
-    cargo_args: &[String],
-) -> Result<Vec<(String, Vec<&'static str>)>> {
+/// `cargo metadata --no-deps` JSON for the workspace the build will use,
+/// honouring its `--manifest-path` and `--config`. Run once per check and
+/// shared by everything that needs it.
+pub(crate) fn cargo_metadata(cargo: &OsString, cargo_args: &[String]) -> Result<String> {
     let output = Command::new(cargo)
         .args(metadata_args(cargo_args))
         .output()
@@ -242,8 +239,16 @@ pub(crate) fn workspace_per_package_targets(
         "`cargo metadata` failed: {}",
         String::from_utf8_lossy(&output.stderr).trim()
     );
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// `(manifest path, keys)` for every workspace member that sets a per-package
+/// target, from [`cargo_metadata`] output.
+pub(crate) fn workspace_per_package_targets(
+    metadata_json: &str,
+) -> Result<Vec<(String, Vec<&'static str>)>> {
     let mut found = Vec::new();
-    for path in workspace_manifest_paths(&String::from_utf8_lossy(&output.stdout))? {
+    for path in workspace_manifest_paths(metadata_json)? {
         let manifest = fs::read_to_string(&path)
             .with_context(|| format!("failed to read {}", path.display()))?;
         let keys = per_package_target_keys(&manifest)

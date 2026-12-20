@@ -50,7 +50,9 @@ Each case under `tests/ui/<case>/` is a full toy crate with:
 - optionally `checker-args` (checker flags, one per line) for a case whose
   subject is a non-default checker configuration, and `checker-env`
   (`NAME=value` per line) for a case whose subject is a refusal caused by
-  the caller's environment. See the module docs of `tests/ui.rs`.
+  the caller's environment, and `expected-exit` (the exit code) for a case
+  that should not exit 0 on a passing report or 1 on a failing one, such as
+  a refusal or a build error (2). See the module docs of `tests/ui.rs`.
 
 An edge-table rule or leaf-set change needs a new case, not an assertion
 added to an existing one. Name each case for the one thing it exercises

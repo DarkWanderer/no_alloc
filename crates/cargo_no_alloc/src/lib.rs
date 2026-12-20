@@ -10,14 +10,17 @@ mod test_support;
 mod toolchain;
 mod workspace;
 
+pub use outcome::Outcome;
 pub use rustflags::REQUIRED_RUSTFLAGS;
 
 use anyhow::{ensure, Context, Result};
 use cargo_args::clean_selection_args;
+use cargo_config::cargo_metadata;
 use cli::{parse_args, Config, ParsedArgs, Scope, HELP_TEXT};
 use command::{build_command, BuildInputs};
 use outcome::{
-    aggregate, finalize, mixed_sysroot_panic_strategy, refuse, refuse_configuration, Aggregated,
+    aggregate, finalize, mixed_sysroot_panic_strategy, refuse, refuse_configuration,
+    refused_summary_line, Aggregated,
 };
 use preflight::{preflight, CargoConfig};
 use rustflags::{reject_ambient_immediate_abort, AmbientRustflags};
@@ -30,7 +33,7 @@ use toolchain::{
     find_driver, host_triple, reject_wrapper_env, sysroot_lib_dir, validate_toolchain,
     ValidatedRustc,
 };
-use workspace::{acquire_workspace, WorkspacePaths};
+use workspace::{acquire_workspace, target_directory, WorkspacePaths};
 
 const CACHE_DIR_TAG: &str = "Signature: 8a477f597d28d172789f06886806bc55\n\
 # This file is a cache directory tag created by cargo.\n\
@@ -57,7 +60,9 @@ fn clear_checker_artifacts(
     rustc: &Path,
 ) -> Result<()> {
     let mut clean = Command::new(cargo);
-    clean.arg("clean");
+    // Quiet drops only the "Removed N files" status line; Cargo still
+    // prints why a clean failed.
+    clean.arg("clean").arg("--quiet");
     // `cargo clean --target` probes the compiler too, so a `build.rustc` from
     // config would otherwise run here, before the build's own override.
     clean.env("RUSTC", rustc);
@@ -95,42 +100,83 @@ fn prepare_target(
 }
 
 /// Orchestration only; each step that decides something lives in a function
-/// of its own. The order is part of the contract (and unit-tested where it
-/// can be): the lock is taken and the stale report removed before anything
-/// fallible; configuration refusals after that (non-UTF-8 flags, a rustc
-/// override, `RUSTC_WRAPPER`, ambient immediate-abort) leave a failing
-/// `report.json`, while operational errors (toolchain mismatch, resolving
-/// rustc, host triple or sysroot lookup, cargo config/metadata failures in
-/// preflight) are plain errors that leave no report; the
-/// toolchain is validated before any probe runs; and the report is written
-/// before the exit status is decided.
-pub fn run(args: impl IntoIterator<Item = String>) -> Result<()> {
-    let config = match parse_args(args)? {
+/// of its own. Every way a run can end is an [`Outcome`], and every error is
+/// printed here and becomes [`Outcome::Incomplete`], so no failure can leave
+/// without an exit code that says the check did not complete.
+///
+/// The order is part of the contract (and unit-tested where it can be):
+/// Cargo is asked where its target directory is, then the lock is taken and
+/// the stale report removed before anything else fallible; configuration
+/// refusals after that (non-UTF-8 flags, a rustc override, `RUSTC_WRAPPER`,
+/// ambient immediate-abort) leave a failing `report.json`, while operational
+/// errors (toolchain mismatch, resolving rustc, host triple or sysroot
+/// lookup, cargo config failures in preflight) are plain errors that leave no
+/// report; the toolchain is validated before any probe runs; and the report
+/// is written before the outcome is decided.
+pub fn run(args: impl IntoIterator<Item = String>) -> Outcome {
+    let config = match parse_args(args) {
         // Neither prints anything about the pinned toolchain or spawns a
         // build, so both work even when the active toolchain is wrong.
-        ParsedArgs::Help => {
+        Ok(ParsedArgs::Help) => {
             println!("{HELP_TEXT}");
-            return Ok(());
+            return Outcome::Clean;
         }
-        ParsedArgs::Version => {
+        Ok(ParsedArgs::Version) => {
             println!("cargo-no-alloc {}", env!("CARGO_PKG_VERSION"));
-            return Ok(());
+            return Outcome::Clean;
         }
-        ParsedArgs::Run(invocation) => Config::resolve(
+        Ok(ParsedArgs::Run(invocation)) => Config::resolve(
             invocation,
             env::var("NO_ALLOC_WARN_ONLY").ok().as_deref(),
             env::var("NO_ALLOC_ROOTS").ok().as_deref(),
         ),
+        Err(error) => return incomplete(&error, None),
     };
-    let cwd = env::current_dir().context("failed to determine current directory")?;
+    let cargo = env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
     // Named, not `_`: the File is the lock, and must outlive everything below.
-    let (_lock, paths) = acquire_workspace(&cwd)?;
+    let (metadata, _lock, paths) = match claim_workspace(&cargo, &config) {
+        Ok(claimed) => claimed,
+        Err(error) => return incomplete(&error, None),
+    };
+    match check(&config, &cargo, &metadata, &paths) {
+        Ok(outcome) => outcome,
+        Err(error) => incomplete(&error, Some(&paths.report_path)),
+    }
+}
+
+/// Prints an error that ended the run, in the same form a `main` returning
+/// `Result` would, and names the report when the run left one (a refusal).
+fn incomplete(error: &anyhow::Error, report_path: Option<&Path>) -> Outcome {
+    eprintln!("Error: {error:?}");
+    if let Some(path) = report_path.filter(|path| path.is_file()) {
+        eprintln!("{}", refused_summary_line(path));
+    }
+    Outcome::Incomplete
+}
+
+/// Asks Cargo for the build's workspace, then takes the lock in its target
+/// directory. The one `cargo metadata` call also serves preflight.
+fn claim_workspace(
+    cargo: &OsString,
+    config: &Config,
+) -> Result<(String, fs::File, WorkspacePaths)> {
+    let metadata = cargo_metadata(cargo, &config.cargo_args)?;
+    let (lock, paths) = acquire_workspace(&target_directory(&metadata)?)?;
+    Ok((metadata, lock, paths))
+}
+
+fn check(
+    config: &Config,
+    cargo: &OsString,
+    metadata: &str,
+    paths: &WorkspacePaths,
+) -> Result<Outcome> {
     // Configuration refusals from here on go through `refuse` and friends,
     // which need only the report path (known once the lock is held and the
     // stale report is gone), so they leave a failing report. Operational
     // errors (toolchain mismatch, resolve_rustc, host_triple/sysroot_lib_dir,
-    // cargo config/metadata failures in preflight) stay plain errors and
-    // write no report.
+    // cargo config failures in preflight) stay plain errors and write no
+    // report.
     //
     // Read before anything else so the flags are decoded once and every later
     // use sees the same value; a non-UTF-8 one is a refusal, not a lossy guess.
@@ -142,12 +188,12 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<()> {
     let rustc = validate_toolchain(&paths.report_path)?;
     reject_wrapper_env(&paths.report_path)?;
 
-    let cargo = env::var_os("CARGO").unwrap_or_else(|| OsString::from("cargo"));
     let host = host_triple(rustc.as_str())?;
-    ensure_target_dir(&paths)?;
+    ensure_target_dir(paths)?;
 
     let found = preflight(
-        &CargoConfig::new(&cargo, &config.cargo_args),
+        &CargoConfig::new(cargo, &config.cargo_args),
+        metadata,
         &host,
         env_rustflags,
         |warning| eprintln!("warning: {warning}"),
@@ -155,14 +201,14 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<()> {
     refuse_configuration(&paths.report_path, found.rejections)?;
     reject_ambient_immediate_abort(&paths.report_path, config.std_mode, found.ambient.as_ref())?;
 
-    prepare_target(&cargo, &config, &host, &rustc, &paths)?;
+    prepare_target(cargo, config, &host, &rustc, paths)?;
     let driver = find_driver()?;
     let sysroot_lib = sysroot_lib_dir(rustc.as_str())?;
     let command = build_command(&BuildInputs {
-        cargo: &cargo,
-        config: &config,
+        cargo,
+        config,
         host: &host,
-        paths: &paths,
+        paths,
         rustc: &rustc,
         driver: &driver,
         sysroot_lib: &sysroot_lib,
@@ -197,8 +243,23 @@ mod tests {
         // Deliberately does not set RUSTC/CARGO to a fake: if either flag's
         // handling fell through to the real orchestration path, this would
         // fail by trying (and likely failing) to run the real `cargo`/`rustc`.
-        assert!(run(["cargo-no-alloc".to_owned(), "--help".to_owned()]).is_ok());
-        assert!(run(["cargo-no-alloc".to_owned(), "--version".to_owned()]).is_ok());
+        assert_eq!(
+            run(["cargo-no-alloc".to_owned(), "--help".to_owned()]),
+            Outcome::Clean
+        );
+        assert_eq!(
+            run(["cargo-no-alloc".to_owned(), "--version".to_owned()]),
+            Outcome::Clean
+        );
+    }
+
+    #[test]
+    fn a_usage_error_is_incomplete_not_a_finding() {
+        // Rejected while parsing, before Cargo or the toolchain is touched.
+        assert_eq!(
+            run(strings(&["cargo-no-alloc", "--", "check"])),
+            Outcome::Incomplete
+        );
     }
 
     /// `NAME=value` lines as printed by `env`, split at the first `=`.
@@ -241,7 +302,7 @@ mod tests {
         std::fs::write(
             &fake_cargo,
             r#"#!/bin/sh
-if [ "$1" = metadata ]; then echo '{"packages":[],"workspace_members":[]}'; exit 0; fi
+if [ "$1" = metadata ]; then printf '{"packages":[],"workspace_members":[],"target_directory":"%s/target"}\n' "$(pwd -P)"; exit 0; fi
 if [ "$2" = config ]; then echo "error: config value is not set" >&2; exit 101; fi
 if [ "$1" = clean ]; then echo "$@" >> clean.log; exit 0; fi
 printf '%s\n' "$@" > argv.log
@@ -329,6 +390,7 @@ if [ "$FAKE_CARGO_FAIL" = 1 ]; then exit 1; fi
                 "a zero-root report must record the warning: {first:?}"
             );
             ensure!(first.is_success(), "a zero-root run still exits 0");
+            ensure!(result == Outcome::Clean, "{result:?}");
             let fake = directory.join("rustc");
             let target_dir = cwd.join("target/no-alloc");
 
@@ -406,7 +468,10 @@ if [ "$FAKE_CARGO_FAIL" = 1 ]; then exit 1; fi
                 "build",
                 "--release",
             ]));
-            ensure!(failed.is_err(), "a failed Cargo run must fail the check");
+            ensure!(
+                failed == Outcome::Incomplete,
+                "a Cargo run that failed without findings did not complete: {failed:?}"
+            );
             let report: Report = serde_json::from_reader(std::fs::File::open(&stale_report)?)?;
             ensure!(
                 !report.is_success(),
@@ -471,7 +536,6 @@ if [ "$FAKE_CARGO_FAIL" = 1 ]; then exit 1; fi
             }
         }
         std::fs::remove_dir_all(directory)?;
-        result?;
         failed_run
     }
 
@@ -485,16 +549,20 @@ if [ "$FAKE_CARGO_FAIL" = 1 ]; then exit 1; fi
                 variable,
                 &[(variable, OsString::from("/nonexistent/wrapping-rustc"))],
             )?;
-            let error = result.err().context("a custom rustc must be refused")?;
+            assert_eq!(
+                result,
+                Outcome::Incomplete,
+                "a custom rustc must be refused"
+            );
             // The nonexistent path proves the refusal came before any probe
-            // tried to execute the substitute.
-            let message = error.to_string();
+            // tried to execute the substitute. Persisted, and in place of the
+            // stale passing report that was on disk when the run started.
+            assert!(!report.is_success(), "{report:?}");
+            let [message] = &report.selection_errors[..] else {
+                panic!("exactly one refusal: {report:?}");
+            };
             assert!(message.contains(variable), "{message}");
             assert!(message.contains("owns its compiler"), "{message}");
-            // Persisted too, and in place of the stale passing report that
-            // was on disk when the run started.
-            assert!(!report.is_success(), "{report:?}");
-            assert_eq!(report.selection_errors, [message]);
         }
         Ok(())
     }
@@ -513,30 +581,47 @@ if [ "$FAKE_CARGO_FAIL" = 1 ]; then exit 1; fi
                 OsString::from_vec(vec![b'-', 0xff]),
             )],
         )?;
-        let message = result
-            .err()
-            .context("a non-UTF-8 value must be refused")?
-            .to_string();
-        assert!(message.contains("not valid UTF-8"), "{message}");
+        assert_eq!(
+            result,
+            Outcome::Incomplete,
+            "a non-UTF-8 value must be refused"
+        );
         assert!(!report.is_success(), "{report:?}");
-        assert_eq!(report.selection_errors, [message]);
+        let [message] = &report.selection_errors[..] else {
+            panic!("exactly one refusal: {report:?}");
+        };
+        assert!(message.contains("not valid UTF-8"), "{message}");
         Ok(())
     }
 
     /// Runs `cargo no-alloc -- build` in a fresh directory that already holds
     /// a stale *passing* `report.json`, with `env` set, and returns the run's
-    /// result together with the report left on disk. The caller must hold
+    /// outcome together with the report left on disk. The caller must hold
     /// `FAKE_RUSTC`: the environment and cwd are process-wide.
-    fn run_refused(label: &str, env: &[(&str, OsString)]) -> Result<(Result<()>, Report)> {
+    fn run_refused(label: &str, env: &[(&str, OsString)]) -> Result<(Outcome, Report)> {
         let directory = std::env::temp_dir().join(format!(
             "cargo_no_alloc_refused_{}_{label}",
             std::process::id()
         ));
         std::fs::create_dir_all(directory.join("target/no-alloc"))?;
+        std::fs::create_dir_all(directory.join("src"))?;
+        // The real `cargo metadata` locates the report, so the directory
+        // must be a package of its own.
+        std::fs::write(
+            directory.join("Cargo.toml"),
+            "[workspace]\n[package]\nname = \"refused\"\nversion = \"0.0.0\"\nedition = \"2021\"\n",
+        )?;
+        std::fs::write(directory.join("src/lib.rs"), "")?;
         std::fs::write(
             directory.join("target/no-alloc/report.json"),
             r#"{"roots":[]}"#,
         )?;
+        // An ambient target directory would put the report elsewhere.
+        let target_dir = (
+            "CARGO_TARGET_DIR",
+            directory.join("target").into_os_string(),
+        );
+        let env: Vec<_> = env.iter().cloned().chain([target_dir]).collect();
         let originals: Vec<_> = env
             .iter()
             .map(|(name, _)| ((*name).to_owned(), std::env::var_os(name)))

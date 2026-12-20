@@ -17,11 +17,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to unset the variable for the run.
 - Documented that users need only the `rustc-dev` and `rust-src` components;
   `llvm-tools-preview` is for contributors' coverage runs.
+- **Exit codes are now distinct.** 0: checked, no findings; 1: findings;
+  2: the check did not complete (argument error, refused environment or
+  configuration, a build that failed for another reason, report I/O).
+  Previously every failure exited 1, so scripts that test `== 1` for "any
+  failure" must test `!= 0` instead. Table in
+  [docs/reference/usage.md](docs/reference/usage.md#exit-codes).
+- A run that produced a report ends with one summary line naming the
+  findings, checked root instances and report path. The
+  `Error: Cargo exited with exit status: 101` line is no longer printed when
+  the only failure is findings.
+- The forced `cargo clean` runs with `--quiet`, so `Removed N files` is no
+  longer printed on every run.
+- The zero-roots warning is no longer printed or recorded when Cargo failed.
 
 ### Fixed
 
 - The README quick start failed in a crate that does not pin the nightly; it
   now runs `cargo +nightly-2026-10-31 no-alloc -- build`.
+- The report and lock live in Cargo's target directory as reported by
+  `cargo metadata` (honouring workspaces, `CARGO_TARGET_DIR` and
+  `build.target-dir`). Running from a workspace member previously wrote a
+  separate `<member>/target/no-alloc/report.json` and left the workspace's
+  stale report in place.
 
 ## [0.3.0] - 2026-11-01
 
