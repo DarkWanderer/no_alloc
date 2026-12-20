@@ -2,7 +2,7 @@
 
 ## Marker attribute
 
-Setup is in the [README](../README.md#install-and-use). The macro takes no
+Setup is in the [README](../../README.md#install-and-use). The macro takes no
 arguments. It rejects async functions, trait methods without bodies, and
 non-function items, whose executable body cannot be selected soundly.
 
@@ -16,7 +16,7 @@ cargo no-alloc [--all-crates] [--build-std] [--strict]
 `build` is the default. `check` is rejected because it does not produce the
 monomorphized graph. `test` checks the code as compiled for tests (always
 `panic=unwind`) and cannot be combined with `--strict`
-([Guarantee and limitations](guarantees.md)). The checker owns
+([Guarantee and limitations](../architecture/guarantees.md)). The checker owns
 its target and target directory, so user-supplied `--target` and
 `--target-dir` are rejected. `--root` selects an unannotated function by
 canonical path across the complete build; it accepts a comma-separated list
@@ -33,7 +33,7 @@ is reported as a selection error. A marked *generic*
 function is checked wherever a workspace crate's mono graph reaches an
 instantiation, including one a dependency already emitted and the workspace
 crate links to under share-generics
-([upstream-shared instantiations](design.md#upstream-shared-generic-instantiations)). Pass
+([upstream-shared instantiations](../architecture/design.md#upstream-shared-generic-instantiations)). Pass
 `--all-crates` to instrument every crate in the build (`RUSTC_WRAPPER`)
 instead.
 
@@ -89,7 +89,7 @@ panic strategy, optimization and MIR optimization levels, overflow-checks
 and debug-assertions settings, target triple, rustc version, the
 `--all-crates`/`--build-std` settings, and `panic_paths`: `"out_of_scope"`
 in the default mode, `"checked"` under `--strict`
-([why](guarantees.md#why-panic-paths-are-out-of-scope-by-default)). A `Pass`
+([why](../architecture/guarantees.md#why-panic-paths-are-out-of-scope-by-default)). A `Pass`
 means something different in each, so read it together with `panic_paths`.
 Recording the environment per root preserves the real configuration when one
 Cargo build contains both host and target artifacts. The report-level
@@ -105,14 +105,14 @@ default and goes to stderr.
 
 Every invocation runs `cargo clean` on the checker's target first, so every
 run is a from-scratch rebuild. This keeps Cargo's build cache from hiding a
-checker configuration change ([`design.md`](design.md#invocation)), at the
+checker configuration change ([`design.md`](../architecture/design.md#invocation)), at the
 cost of full compile time on every run.
 
 ## Strict mode
 
 By default panic paths are out of scope: the guarantee is "no allocation on
 any non-panicking path"
-([why](guarantees.md#why-panic-paths-are-out-of-scope-by-default)). `--strict` checks
+([why](../architecture/guarantees.md#why-panic-paths-are-out-of-scope-by-default)). `--strict` checks
 them too. It rebuilds the crate and the standard library with
 `-Zunstable-options -Cpanic=immediate-abort` (implying `--build-std`, and
 incompatible with `-- test`, `--tests` and `--all-targets`, which rustc will
@@ -150,6 +150,6 @@ same profile and flags; only the precompiled sysroot is a mix.
 
 ## Examples
 
-[`examples/basic`](../examples/basic) is a runnable example;
-[`examples/iterators`](../examples/iterators) holds the 35 iterator patterns
-behind [`iterators.md`](iterators.md).
+[`examples/basic`](../../examples/basic) is a runnable example;
+[`examples/iterators`](../../examples/iterators) holds the 35 iterator patterns
+behind [`iterator-subset.md`](iterator-subset.md).

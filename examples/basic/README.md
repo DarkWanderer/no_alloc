@@ -24,10 +24,10 @@ above also passes: the slice iterator's `next()` goes through an
 `unchecked_sub` precondition check that calls
 `core::panicking::panic_nounwind_fmt`, which is a panic entry point, and
 panic paths are out of scope by default
-([why](../../docs/guarantees.md#why-panic-paths-are-out-of-scope-by-default)).
+([why](../../docs/architecture/guarantees.md#why-panic-paths-are-out-of-scope-by-default)).
 
 Run it as `cargo no-alloc --strict -- build` to check panic paths as well:
 the standard library is rebuilt so panics lower to a bare `abort()`, and the
 traversal walks that path to its end instead of stopping at it. The full
-picture is in [`docs/iterators.md`](../../docs/iterators.md), with
+picture is in [`docs/reference/iterator-subset.md`](../../docs/reference/iterator-subset.md), with
 [`examples/iterators`](../iterators) as the worked example.

@@ -1,11 +1,11 @@
-# Guarantee and limitations
+# Guarantees
 
 Analysis starts from each selected monomorphized `Instance`, follows resolved
 calls, tail calls, compiler-generated shims, and drop glue, and detects
 allocator, deallocator, reallocator, and zeroed-allocator terminals.
 Function pointers, virtual dispatch, foreign calls without MIR, inline
 assembly, and intrinsics outside the non-allocating intrinsic table are
-rejected ([design](design.md#why-unresolved-edges-reject)). A
+rejected ([design](traversal.md#why-unresolved-edges-reject)). A
 `Violation` chain names *a* reachable allocator path, the first the DFS
 finds, not necessarily the one taken at runtime. Do not read it as "this is
 the line that allocates" without checking.
@@ -14,7 +14,7 @@ For a `mem::swap` of a non-SSA type in a local root, the intrinsic's fallback
 body is walked conservatively when a linked dependency built at the same
 opt-level instantiates the same `mem::swap::<T>` (share-generics makes it
 upstream-shared), even if that dependency lowered the swap in place
-([fallback bodies](design.md#intrinsic-fallback-bodies)). On the pinned
+([fallback bodies](traversal.md#intrinsic-fallback-bodies)). On the pinned
 sysroot the only edge in that body that can reject is its UB-check panic, so
 this is a visible false rejection only where that panic is both in scope and
 unresolvable: a host unit (build script) under `--strict`. In the default
@@ -48,7 +48,7 @@ code that the panic machinery calls, such as a `no_std` crate's own
 `#[panic_handler]` or a hook installed with `std::panic::set_hook`. A
 diverging function that is not a panic (`process::abort`, `process::exit`,
 `handle_alloc_error`) is not in the table and is walked or rejected like any
-other call ([why](design.md#why-panic-entry-points-are-an-allowlist)).
+other call ([why](traversal.md#why-panic-entry-points-are-an-allowlist)).
 
 `UnwindResume` and `UnwindTerminate` have no MIR callee to follow, so the
 traversal treats them as terminal control flow rather than calls, but each
@@ -56,7 +56,7 @@ lowers to a call during codegen (a foreign `_Unwind_Resume`, or a
 nounwind panic-handler call) that the traversal never walks. `Unreachable`
 codegens to a bare LLVM `unreachable` and contains no code at all. These are
 out of scope in both modes
-([classification](design.md#terminator-classification)).
+([classification](traversal.md#terminator-classification)).
 
 The carve-out covers a panic on one *branch* of an executable path, not a
 construct whose *only* lowering is a panic. A failing validity assertion
@@ -72,7 +72,7 @@ paths, `Assert`'s included, as ordinary edges and finds
 `core::intrinsics::abort_immediate` at the end of them, so in that mode
 there is no panic-path carve-out at all (`panic_paths: "checked"`). It
 costs a full sysroot rebuild per run, and it cannot be combined with
-`-- test` ([`usage.md`](usage.md#strict-mode)). Its verdict is
+`-- test` ([`usage.md`](../reference/usage.md#strict-mode)). Its verdict is
 about the build the checker made: a crate shipped with `panic = "unwind"` and
 checked with `--strict` still has an allocating panic runtime in its shipped
 binary.
@@ -80,7 +80,7 @@ binary.
 Measured over the 35 iterator patterns in `examples/iterators`, the default
 mode passes 33 under both `panic = "unwind"` and `panic = "abort"`, and
 `--strict` passes the same 33; the other two are a real allocation and a real
-function pointer ([`iterators.md`](iterators.md)).
+function pointer ([`iterator-subset.md`](../reference/iterator-subset.md)).
 
 **The boundary is MIR, not the machine code.** The analysis follows the
 calls the compiler puts in MIR; it does not see the ones the backend
@@ -105,7 +105,7 @@ Cross-crate generic roots are checked at downstream monomorphization sites
 Per-rustc fragments are merged deterministically, and unmatched or non-function
 `--root` specifications are reported rather than silently disappearing. A
 `#[no_alloc]` marker on a non-generic function in a non-workspace dependency
-is a different case: see [`--all-crates`](usage.md#instrumentation-scope).
+is a different case: see [`--all-crates`](../reference/usage.md#instrumentation-scope).
 `async fn` roots (marked or `--root`) are a selection error, since only the
 future constructor has MIR.
 
@@ -129,7 +129,7 @@ future constructor has MIR.
   MIR checked. A field projection into a type with an extern-type tail is
   rejected too, in every mode: codegen lowers it to an unconditional panic
   call that no MIR edge names
-  ([classification](design.md#terminator-classification),
+  ([classification](traversal.md#terminator-classification),
   [why](#why-unconditional-panics-are-not-carved-out)).
 
 Design rationale and operational details: [`design.md`](design.md).

@@ -1,6 +1,6 @@
 //! The panic entry-point table: the standard-library functions at which the
 //! default checking mode stops walking, because everything past them is a panic
-//! and panics are outside the default guarantee (docs/guarantees.md, 'Why panic
+//! and panics are outside the default guarantee (docs/architecture/guarantees.md, 'Why panic
 //! paths are out of scope by default').
 //!
 //! The default guarantee is "no allocation on any non-panicking path". A
@@ -23,7 +23,7 @@
 //! a non-panicking path that allocates and then aborts is exactly what the
 //! default guarantee still covers. So the table is an **allowlist**: a
 //! diverging function that is not named here is walked or, without MIR,
-//! rejected like any other callee (docs/design.md, 'Why unresolved edges
+//! rejected like any other callee (docs/architecture/traversal.md, 'Why unresolved edges
 //! reject'), and `tests/ui/panic_table_unknown_rejects` pins that.
 //!
 //! Deliberately absent:
@@ -71,8 +71,9 @@
 //! refuses, so it is a deliberate act, not an accident. A key spelled any
 //! other way here simply never matches, which fails closed.
 //!
-//! The table is consulted only by the default checking mode. Under
-//! `--strict` it is ignored and these functions are walked (docs/usage.md, 'Strict mode').
+//! The table is consulted only by the default checking mode. Under `--strict`
+//! it is ignored and these functions are walked (docs/reference/usage.md,
+//! 'Strict mode').
 //!
 //! Like the intrinsic table it lives in this crate because it is a pure
 //! function of a string, unit-testable on stable.

@@ -2,9 +2,9 @@
 //! `unimplemented!()` expand to `core::panicking::panic_default_msg`,
 //! `unreachable_default_msg`, `todo_default_msg` and
 //! `unimplemented_default_msg`. Those wrappers have no exported MIR, so each
-//! root passes only because the panic table (docs/design.md) stops the walk at them;
-//! without the entries each would reject with "no statically available MIR
-//! body".
+//! root passes only because the panic table (docs/architecture/traversal.md)
+//! stops the walk at them; without the entries each would reject with "no
+//! statically available MIR body".
 
 #[no_alloc_check::no_alloc]
 fn bare_panic(flag: bool) -> u32 {

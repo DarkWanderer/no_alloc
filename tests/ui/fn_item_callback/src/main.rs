@@ -2,7 +2,7 @@
 //! is how `Iterator::max` reaches `Ord::cmp` and how most of the standard
 //! library's comparison adapters are written.
 //!
-//! Two things have to work for this to be checkable (docs/design.md): the call
+//! Two things have to work for this to be checkable (docs/architecture/traversal.md): the call
 //! goes through a compiler-generated `FnMut::call_mut` shim, whose body is
 //! built on demand rather than found by `is_mir_available`; and inside that
 //! shim the callee arrives as a moved `FnDef` local, not as a literal path,

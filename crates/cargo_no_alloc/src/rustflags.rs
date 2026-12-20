@@ -17,7 +17,7 @@ use std::path::Path;
 /// rather than asking users to set `[profile.dev] panic = "immediate-abort"`
 /// keeps the checked crate's own manifest stable-buildable: the manifest key
 /// requires `cargo-features = ["panic-immediate-abort"]`, which makes the
-/// whole manifest nightly-only (docs/usage.md, 'Strict mode').
+/// whole manifest nightly-only (docs/reference/usage.md, 'Strict mode').
 pub(crate) const IMMEDIATE_ABORT_RUSTFLAGS: &[&str] =
     &["-Zunstable-options", "-Cpanic=immediate-abort"];
 

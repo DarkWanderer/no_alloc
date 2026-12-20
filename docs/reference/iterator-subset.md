@@ -1,4 +1,4 @@
-# The non-allocating iterator subset
+# Iterator subset
 
 Iterators are the case where "does this reach the allocator?" and "can this
 tool prove it?" come apart the furthest. `slice.iter().map(..).sum()`
@@ -6,7 +6,7 @@ allocates nothing at runtime, but the standard library code behind it
 reaches the panic machinery at almost every step.
 
 Everything in the tables comes from
-[`examples/iterators`](../examples/iterators), which is 35 `#[no_alloc]`
+[`examples/iterators`](../../examples/iterators), which is 35 `#[no_alloc]`
 roots you can re-run yourself, measured on `nightly-2026-10-31`.
 
 ## The short version
@@ -20,7 +20,7 @@ Iterator code reaches the panic machinery everywhere: `slice::Iter::next`
 calls `usize::unchecked_sub`, whose UB-check precondition calls
 `core::panicking::panic_nounwind_fmt`, and overflow checks in adapters lower
 to `Assert` terminators. In the default mode those are panic paths, out of
-scope ([why](guarantees.md#why-panic-paths-are-out-of-scope-by-default)): the
+scope ([why](../architecture/guarantees.md#why-panic-paths-are-out-of-scope-by-default)): the
 walk stops at the panic entry point. Under `--strict` the crate and the
 standard library are rebuilt with `-Cpanic=immediate-abort`, so every panic
 lowers to a bare `abort()`, and the walk goes all the way down to it.
@@ -72,7 +72,7 @@ sort_in_place
 
 `partition` selects its implementation through an actual `fn` pointer, so
 there is no single body for the traversal to walk to, and it
-[rejects rather than assumes](design.md#why-unresolved-edges-reject). Neither mode changes that: the `fn` pointer is real, not a
+[rejects rather than assumes](../architecture/traversal.md#why-unresolved-edges-reject). Neither mode changes that: the `fn` pointer is real, not a
 modelling gap.
 
 ## The control case
@@ -93,7 +93,7 @@ scope nor rebuilding std makes an allocating pattern pass.
   runtime in its shipped binary that allocates. What was proven is that the
   *non-panicking* code contains no allocation, and that under an immediate
   abort there is no panic path that allocates either.
-- Verdicts are per-instantiation ([why](design.md#why-per-instance-not-per-definition)).
+- Verdicts are per-instantiation ([why](../architecture/traversal.md#why-per-instance-not-per-definition)).
   `sum::<f32>` passing says nothing about `sum::<MyType>`, whose `Add` impl
   is a different instance.
 - The tables are pinned to `nightly-2026-10-31`. They are statements

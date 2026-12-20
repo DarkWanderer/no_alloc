@@ -1,7 +1,7 @@
 # Security Policy
 
 `no_alloc` is a pre-1.0 static analysis tool with a narrow, documented
-soundness claim ([`docs/guarantees.md`](docs/guarantees.md)): for a marked
+soundness claim ([`docs/architecture/guarantees.md`](docs/architecture/guarantees.md)): for a marked
 root, resolved calls, tail calls, and required drop glue cannot reach the
 global allocator. The scope exclusions are drawn by MIR shape, not by
 whether a path panics at runtime:
@@ -9,10 +9,10 @@ whether a path panics at runtime:
 - in the default mode, panic paths: the walk ends at a call to a
   standard-library panic entry point in the audited panic table and at every
   `Assert` terminator
-  ([why](docs/guarantees.md#why-panic-paths-are-out-of-scope-by-default));
+  ([why](docs/architecture/guarantees.md#why-panic-paths-are-out-of-scope-by-default));
   `--strict` checks these paths;
 - in both modes, `Unreachable`, `UnwindResume`, and `UnwindTerminate`
-  terminators ([classification](docs/design.md#terminator-classification)).
+  terminators ([classification](docs/architecture/traversal.md#terminator-classification)).
 
 ## What counts as a vulnerability here
 
@@ -40,7 +40,7 @@ tail call, or drop glue on a non-panicking path (or, under `--strict`, a
 panicking one), with no unresolved edge, virtual dispatch, function pointer,
 or foreign call involved. That means the traversal itself is unsound,
 contradicting "reject, don't assume"
-([design](docs/design.md#why-unresolved-edges-reject)). Report these privately,
+([design](docs/architecture/traversal.md#why-unresolved-edges-reject)). Report these privately,
 not as a public issue.
 
 ## Reporting

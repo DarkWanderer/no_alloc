@@ -7,8 +7,8 @@
 //! `expected.json` records zero checked roots. The dedicated
 //! `all_crates_flag_instruments_non_workspace_markers` test in `tests/ui.rs`
 //! re-runs it with `--all-crates` and asserts the marker *is* caught there
-//! (see docs/design.md, 'Why roots are discovered at mono sites', and
-//! `docs/usage.md`'s 'Instrumentation scope' section).
+//! (see docs/architecture/design.md, 'Why roots are discovered at mono sites', and
+//! `docs/reference/usage.md`'s 'Instrumentation scope' section).
 
 fn main() {
     println!("{}", all_crates_dep::dep_allocates());

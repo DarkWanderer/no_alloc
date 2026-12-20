@@ -7,8 +7,8 @@ The checker and its rustc-internals crates (`rustc_middle`, `rustc_interface`,
 tool is Linux-only. Do not bump the nightly casually: those crates have no
 stability guarantee across nightlies, and the driver's API usage is verified
 against this exact version. Why the analysis runs on rustc's monomorphized
-instance graph: [`docs/design.md`](docs/design.md#why-per-instance-not-per-definition); package split:
-[`docs/design.md`](docs/design.md#packages).
+instance graph: [`docs/architecture/traversal.md`](docs/architecture/traversal.md#why-per-instance-not-per-definition); package split:
+[`docs/architecture/design.md`](docs/architecture/design.md#packages).
 
 ```bash
 rustup toolchain install nightly-2026-10-31 --component rustc-dev,rust-src,llvm-tools-preview
@@ -60,14 +60,14 @@ added to an existing one. Name each case for the one thing it exercises
 
 Any change to `crates/no_alloc_analysis` must preserve "reject, don't
 assume" for unresolved call edges
-([why](docs/design.md#why-unresolved-edges-reject)). Do not special-case an
+([why](docs/architecture/traversal.md#why-unresolved-edges-reject)). Do not special-case an
 edge kind into "assume safe" to make a test pass. A rejection that looks
 wrong is either a bug to fix soundly or a scope exclusion to document in
-[`docs/guarantees.md`](docs/guarantees.md).
+[`docs/architecture/guarantees.md`](docs/architecture/guarantees.md).
 
 Analysis runs on the monomorphized instance graph
 (`collect_and_partition_mono_items`), not on function definitions
-([why](docs/design.md#why-per-instance-not-per-definition)). A verdict is per-instantiation;
+([why](docs/architecture/traversal.md#why-per-instance-not-per-definition)). A verdict is per-instantiation;
 do not memoize or report results by `DefId` alone.
 
 The intrinsic table (`crates/no_alloc_report/src/intrinsic_table.rs`) and
@@ -80,31 +80,31 @@ do not add a name, or "complete a family", to make something pass.
   `const_eval_select`, the contract checks), nor the validity assertions
   (`assert_inhabited` and friends), which are classified per instantiation
   in `traversal.rs`
-  ([why](docs/design.md#why-intrinsics-are-classified-not-rejected)).
+  ([why](docs/architecture/traversal.md#why-intrinsics-are-classified-not-rejected)).
 - Adding a panic entry point asserts that *every* path through that sysroot
   function ends in a panic; diverging is not enough (`process::abort`,
   `process::exit` and `handle_alloc_error` must never be added). Keys are
   crate-qualified defining paths, not `def_path_str` output
-  ([why](docs/design.md#why-panic-entry-points-are-an-allowlist)).
+  ([why](docs/architecture/traversal.md#why-panic-entry-points-are-an-allowlist)).
 
 ## Iterator measurements
 
 The pass/reject counts for `examples/iterators` are measured facts in
-`docs/iterators.md`, `docs/guarantees.md`, `examples/iterators/README.md`
-and `examples/iterators/src/main.rs`. After a traversal change, re-run the
-example in every configuration `docs/iterators.md` tabulates and update all
-four.
+`docs/reference/iterator-subset.md`, `docs/architecture/guarantees.md`,
+`examples/iterators/README.md` and `examples/iterators/src/main.rs`. After a
+traversal change, re-run the example in every configuration
+`docs/reference/iterator-subset.md` tabulates and update all four.
 
 ## Manual verification
 
 `cargo no-alloc` invokes `cargo build`/`cargo test`, never `cargo check`:
 the monomorphized graph does not populate without reaching codegen. Every
-run cleans first ([`docs/design.md`](docs/design.md#invocation)), so a
+run cleans first ([`docs/architecture/design.md`](docs/architecture/design.md#invocation)), so a
 manual run against a fixture is always a full rebuild.
 
 ## Releasing
 
-See [`docs/releasing.md`](docs/releasing.md).
+See [`docs/release/releasing.md`](docs/release/releasing.md).
 
 ## License
 

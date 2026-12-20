@@ -13,7 +13,7 @@ no_alloc_check = { path = "../../../crates/no_alloc_check" }
 
 # The build script is the subject of this case, and `host_swap_large` needs it
 # optimized: only then is `mem::swap` of a large array lowered through the
-# intrinsic's fallback body (docs/design.md, 'Intrinsic fallback bodies').
+# intrinsic's fallback body (docs/architecture/traversal.md, 'Intrinsic fallback bodies').
 [profile.dev.build-override]
 opt-level = 1
 

@@ -27,7 +27,7 @@ fn env_flag(name: &str) -> bool {
     std::env::var(name).as_deref() == Ok("1")
 }
 
-/// `NO_ALLOC_STRICT`, the `--strict` mode (docs/guarantees.md, 'Why panic paths
+/// `NO_ALLOC_STRICT`, the `--strict` mode (docs/architecture/guarantees.md, 'Why panic paths
 /// are out of scope by default'). Unset means the default mode, so a direct
 /// `RUSTC=no-alloc-driver` build gets the documented default. Unlike the other
 /// flags, any value other than `0`/`1` is an error rather than "off": someone
@@ -55,7 +55,7 @@ fn environment(tcx: TyCtxt<'_>, panic_paths: PanicPaths) -> Environment {
 /// Flags the driver needs on every invocation. `cargo-no-alloc` normally
 /// supplies these via `CARGO_ENCODED_RUSTFLAGS`, but the driver re-adds any
 /// that are missing so invoking it directly as `RUSTC=no-alloc-driver` also
-/// works (see docs/design.md, Invocation). The list itself is the wrapper's,
+/// works (see docs/architecture/design.md, Invocation). The list itself is the wrapper's,
 /// so the two cannot drift.
 const REQUIRED_FLAGS: &[&str] = cargo_no_alloc::REQUIRED_RUSTFLAGS;
 
