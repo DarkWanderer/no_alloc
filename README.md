@@ -14,9 +14,9 @@ The checker runs on Linux only and needs the `nightly-2026-12-20` toolchain.
 Add the marker macro, then install the Cargo command:
 
 ```bash
-cargo add no_alloc_check@0.3.0
+cargo add no_alloc_check@0.4.0
 rustup toolchain install nightly-2026-12-20 --component rustc-dev,rust-src
-cargo +nightly-2026-12-20 install cargo-no-alloc --version 0.3.0
+cargo +nightly-2026-12-20 install cargo-no-alloc --version 0.4.0
 ```
 
 Mark functions and concrete methods (the attribute builds on stable):
