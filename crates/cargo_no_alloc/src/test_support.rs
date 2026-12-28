@@ -4,8 +4,9 @@ use anyhow::Result;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
-/// Serializes every test that writes a fake `rustc` and executes it, or that
-/// mutates the process environment or current directory.
+/// Serializes every test that spawns a process, that mutates the process
+/// environment or current directory, or that asserts a file lock is released
+/// (a sibling's child inherits the locked fd too, until it execs).
 ///
 /// One static for the whole crate, on purpose: a lock per module would let
 /// two modules' tests run each other's critical sections, which brings back
