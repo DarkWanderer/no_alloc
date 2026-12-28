@@ -25,12 +25,8 @@
 //!
 //! Requires `cargo build --workspace` to have already produced
 //! `cargo-no-alloc`/`no-alloc-driver` in `target/<profile>/` — a plain
-//! `cargo test --workspace` does not build those binaries. Located via
-//! `CARGO_MANIFEST_DIR` (this package *is* the workspace root) rather than
-//! a `current_exe()` sibling-walk: some sandboxes place test binaries under
-//! `target/<profile>/build/<pkg>/<hash>/out/`, not the usual
-//! `target/<profile>/deps/`, which breaks a fixed "walk up two directories"
-//! assumption.
+//! `cargo test --workspace` does not build those binaries.
+//! [`cargo_no_alloc_bin`] explains how they are located.
 
 #[path = "support/hermetic.rs"]
 mod hermetic;

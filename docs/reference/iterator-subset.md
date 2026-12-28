@@ -101,9 +101,6 @@ scope nor rebuilding std makes an allocating pattern pass.
   `Iterator` API. A std change to how an adapter is specialized can move a
   pattern from one column to the other; `tests/ui/strict_iterator` and
   `tests/ui/panic_out_of_scope` catch that.
-- `--strict` rebuilds std on every run, on top of the from-scratch
-  rebuild every `cargo no-alloc` run already performs. Budget minutes, not
-  seconds. The default mode does not.
 
 ## Reproducing
 
