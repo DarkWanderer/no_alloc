@@ -171,7 +171,7 @@ impl Callbacks for NoAllocCallbacks {
     }
 }
 
-/// Fails unless `injected` (argv[1], the rustc Cargo was asked to run) is the
+/// Fails unless `injected` (`argv[1]`, the rustc Cargo was asked to run) is the
 /// `NO_ALLOC_EXPECTED_RUSTC` that `cargo-no-alloc` validated. Compared after
 /// canonicalization so a symlinked spelling of the same file is accepted; a
 /// missing variable fails closed, since then nothing vouches for the path.
@@ -211,6 +211,7 @@ fn main() -> std::process::ExitCode {
 
     if args.len() <= 1 {
         tracing::error!("missing rustc invocation");
+        eprintln!("error: no_alloc: missing rustc invocation");
         return std::process::ExitCode::FAILURE;
     }
 

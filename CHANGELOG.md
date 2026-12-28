@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An unknown checker option error says that Cargo options go after `--`, and a
+  checker option among the Cargo arguments is refused with a message saying it
+  goes before `--`, instead of failing inside Cargo.
+- `--help` and error messages link to the guarantees document by URL instead
+  of a repository-relative path.
+
+### Fixed
+
+- An empty `RUSTC_WRAPPER` or `RUSTC_WORKSPACE_WRAPPER` counts as unset, as in
+  Cargo, instead of refusing the run.
+- `no-alloc-driver` run without arguments prints why it failed instead of
+  exiting 1 silently.
+
 ## [0.4.0] - 2026-12-20
 
 ### Changed

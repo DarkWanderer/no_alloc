@@ -16,7 +16,7 @@ pub use rustflags::REQUIRED_RUSTFLAGS;
 use anyhow::{ensure, Context, Result};
 use cargo_args::clean_selection_args;
 use cargo_config::cargo_metadata;
-use cli::{parse_args, Config, ParsedArgs, Scope, HELP_TEXT};
+use cli::{parse_args, Config, ParsedArgs, Scope, GUARANTEES_URL, HELP_TEXT};
 use command::{build_command, BuildInputs};
 use outcome::{
     aggregate, finalize, mixed_sysroot_panic_strategy, refuse, refuse_configuration,
@@ -118,7 +118,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Outcome {
         // Neither prints anything about the pinned toolchain or spawns a
         // build, so both work even when the active toolchain is wrong.
         Ok(ParsedArgs::Help) => {
-            println!("{HELP_TEXT}");
+            println!("{HELP_TEXT}\n\nWhat a pass guarantees: {GUARANTEES_URL}");
             return Outcome::Clean;
         }
         Ok(ParsedArgs::Version) => {
@@ -356,8 +356,8 @@ if [ "$FAKE_CARGO_FAIL" = 1 ]; then exit 1; fi
             std::env::remove_var("RUSTFLAGS");
             std::env::set_var("NO_ALLOC_WARN_ONLY", "1");
             std::env::set_var("NO_ALLOC_ROOTS", "fake::root");
-            std::env::remove_var("RUSTC_WRAPPER");
-            std::env::remove_var("RUSTC_WORKSPACE_WRAPPER");
+            std::env::set_var("RUSTC_WRAPPER", "");
+            std::env::set_var("RUSTC_WORKSPACE_WRAPPER", "");
         }
         std::env::set_current_dir(&directory)?;
         // After the chdir, so it is the same spelling `run` sees.

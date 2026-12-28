@@ -135,13 +135,14 @@ pub(crate) fn validate_toolchain(report_path: &Path) -> Result<ValidatedRustc> {
 /// The environment variables that occupy the slot the driver runs in.
 const WRAPPER_VARS: &[&str] = &["RUSTC_WRAPPER", "RUSTC_WORKSPACE_WRAPPER"];
 
-/// The wrapper variables `is_set` reports, in declaration order. Taking the
-/// predicate keeps this testable without touching process-wide state.
-fn wrapper_vars_set(is_set: impl Fn(&str) -> bool) -> Vec<&'static str> {
+/// The wrapper variables `value` finds set, in declaration order. Taking the
+/// lookup keeps this testable without touching process-wide state.
+fn wrapper_vars_set(value: impl Fn(&str) -> Option<OsString>) -> Vec<&'static str> {
     WRAPPER_VARS
         .iter()
         .copied()
-        .filter(|name| is_set(name))
+        // Empty is how Cargo spells "no wrapper", and the build overwrites both.
+        .filter(|name| value(name).is_some_and(|value| !value.is_empty()))
         .collect()
 }
 
@@ -158,7 +159,7 @@ fn wrapper_env_refusal(set: &[&str]) -> String {
 /// needs that slot, and unlike a configured wrapper (which is blanked) an
 /// environment one is the caller saying "run my program here", so it is refused.
 pub(crate) fn reject_wrapper_env(report_path: &Path) -> Result<()> {
-    let set = wrapper_vars_set(|name| env::var_os(name).is_some());
+    let set = wrapper_vars_set(|name| env::var_os(name));
     if set.is_empty() {
         return Ok(());
     }
@@ -380,8 +381,10 @@ mod tests {
 
     #[test]
     fn a_wrapper_refusal_keeps_the_reason_and_says_how_to_proceed() {
-        assert!(wrapper_vars_set(|_| false).is_empty());
-        let set = wrapper_vars_set(|name| name == "RUSTC_WRAPPER");
+        assert!(wrapper_vars_set(|_| None).is_empty());
+        // Cargo runs no wrapper for an empty value; it is how one is disabled.
+        assert!(wrapper_vars_set(|_| Some("".into())).is_empty());
+        let set = wrapper_vars_set(|name| (name == "RUSTC_WRAPPER").then(|| "sccache".into()));
         assert_eq!(set, ["RUSTC_WRAPPER"]);
         let message = wrapper_env_refusal(&set);
         assert!(message.starts_with("RUSTC_WRAPPER is set"), "{message}");
@@ -390,7 +393,7 @@ mod tests {
             message.contains("env -u RUSTC_WRAPPER cargo no-alloc ..."),
             "{message}"
         );
-        let both = wrapper_env_refusal(&wrapper_vars_set(|_| true));
+        let both = wrapper_env_refusal(&wrapper_vars_set(|_| Some("sccache".into())));
         assert!(
             both.contains("env -u RUSTC_WRAPPER -u RUSTC_WORKSPACE_WRAPPER cargo no-alloc ..."),
             "{both}"

@@ -1,7 +1,7 @@
 //! Turning fragments into a report, tainting it when the run cannot be
 //! trusted, saying so on stderr, and deciding how the run ends.
 
-use crate::cli::StdMode;
+use crate::cli::{StdMode, GUARANTEES_URL};
 use anyhow::{bail, Context, Result};
 use no_alloc_report::{PanicStrategy, Report, ReportFragment, Verdict};
 use std::collections::{BTreeSet, HashSet};
@@ -323,7 +323,7 @@ const MIXED_SYSROOT_ERROR: &str = "this build compiled with `-Cpanic=immediate-a
 against the precompiled standard library, which carries its own panic runtime — so the \
 report's verdicts would claim panic paths that lower to `abort` when std's do not. Pass \
 `--strict`, which applies the strategy to both halves, or `--build-std` if you are setting \
-the strategy yourself (see docs/architecture/guarantees.md)";
+the strategy yourself";
 
 /// Everything after the build: classify, taint, record, report, and return
 /// the outcome.
@@ -390,7 +390,7 @@ pub(crate) fn finalize(
     // to interpret results, so unlike an ordinary finding it is never
     // downgraded to a warning.
     if finish == Finish::MixedSysroot {
-        eprintln!("error: {MIXED_SYSROOT_ERROR}");
+        eprintln!("error: {MIXED_SYSROOT_ERROR} (see {GUARANTEES_URL})");
     }
     eprintln!("{}", summary_line(finish, tally, report_path));
     Ok(finish.outcome())
