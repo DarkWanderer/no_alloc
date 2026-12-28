@@ -24,6 +24,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Cargo, instead of refusing the run.
 - `no-alloc-driver` run without arguments prints why it failed instead of
   exiting 1 silently.
+- `cargo no-alloc` crashed with an internal compiler error (`... does not
+  appear in children of ...`) on any checked crate containing a function that
+  returns an `impl Trait` capturing a lifetime, or an `async fn` taking a
+  reference, whether or not it was marked `#[no_alloc]`. The default mode was
+  affected, in all releases up to 0.4.0, as was `--all-crates` with
+  `--build-std` or `--strict`, which crashed on `core`. The crash failed
+  closed: a non-zero exit (2 in 0.4.0, 1 before), never a false pass.
 
 ## [0.4.0] - 2026-12-20
 

@@ -1,0 +1,32 @@
+error: no_alloc: this function may reach the global allocator
+   --> src/main.rs:20:1
+    |
+ 20 | fn allocates<'a>(byte: &'a u8) -> impl Fn() -> u8 + 'a {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+note: via `std::boxed::Box::<u8>::new`
+   --> src/main.rs:21:16
+    |
+ 21 |     let copy = Box::new(*byte);
+    |                ^^^^^^^^^^^^^^^
+note: via `std::boxed::box_new_uninit`
+   --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/boxed.rs:369:19
+    |
+369 |         let ptr = box_new_uninit(<T as SizedTypeProperties>::LAYOUT) as *mut T;
+    |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+note: via `std::alloc::Global::alloc_impl_runtime`
+   --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/alloc.rs:459:9
+    |
+459 | /         core::intrinsics::const_eval_select(
+460 | |             (layout, zeroed),
+461 | |             Global::alloc_impl_const,
+462 | |             Global::alloc_impl_runtime,
+463 | |         )
+    | |_________^
+note: via `alloc::alloc::__rust_alloc_zeroed`
+   --> <sysroot>/lib/rustlib/src/rust/library/alloc/src/alloc.rs:325:9
+    |
+325 |         __rust_alloc_zeroed(layout.size(), layout.alignment())
+    |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: could not compile `opaque_captured_lifetime` (bin "opaque_captured_lifetime") due to 1 previous error

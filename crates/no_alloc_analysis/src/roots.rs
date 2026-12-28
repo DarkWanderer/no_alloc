@@ -3,6 +3,7 @@
 use no_alloc_report::parse_root_spec;
 use rustc_hir::def::DefKind;
 use rustc_hir::def_id::DefId;
+use rustc_hir::definitions::DefPathData;
 use rustc_middle::mono::{CollectionMode, MonoItem};
 use rustc_middle::ty::{Instance, InstanceKind, TyCtxt};
 use rustc_middle::util::Providers;
@@ -16,7 +17,15 @@ fn root_attr_path() -> [Symbol; 2] {
 }
 
 pub fn is_root(tcx: TyCtxt<'_>, def_id: DefId) -> bool {
-    tcx.tool_attrs(def_id, &root_attr_path()).next().is_some()
+    // rustc synthesizes one of these per lifetime an opaque type captures,
+    // without a HIR node, so asking for its attributes is an ICE. It has no
+    // source syntax an attribute could be written on, so it is never a root.
+    // A lifetime parameter that is written out is `LifetimeNs`, not this.
+    let synthetic = matches!(
+        tcx.def_key(def_id).disambiguated_data.data,
+        DefPathData::OpaqueLifetime(_)
+    );
+    !synthetic && tcx.tool_attrs(def_id, &root_attr_path()).next().is_some()
 }
 
 pub fn root_path(tcx: TyCtxt<'_>, def_id: DefId) -> String {
