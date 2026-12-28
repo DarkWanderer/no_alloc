@@ -1,5 +1,9 @@
 //! Shared by every module's unit tests.
 
+use anyhow::Result;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+
 /// Serializes every test that writes a fake `rustc` and executes it, or that
 /// mutates the process environment or current directory.
 ///
@@ -17,4 +21,27 @@ pub(crate) static FAKE_RUSTC: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub(crate) fn strings(args: &[&str]) -> Vec<String> {
     args.iter().map(|arg| (*arg).to_owned()).collect()
+}
+
+/// Ignores poisoning, so one failing test does not fail every other holder.
+pub(crate) fn lock_fake_rustc() -> std::sync::MutexGuard<'static, ()> {
+    FAKE_RUSTC
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+/// `label` must be unique in the crate: tests share a process, so the process
+/// ID only separates concurrent runs.
+pub(crate) fn temp_dir(label: &str) -> Result<PathBuf> {
+    let directory =
+        std::env::temp_dir().join(format!("cargo_no_alloc_{label}_{}", std::process::id()));
+    std::fs::create_dir_all(&directory)?;
+    Ok(directory)
+}
+
+/// Callers that run the result must hold `FAKE_RUSTC`.
+pub(crate) fn write_executable(path: &Path, script: &str) -> Result<()> {
+    std::fs::write(path, script)?;
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))?;
+    Ok(())
 }

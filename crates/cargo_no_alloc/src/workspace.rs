@@ -62,19 +62,11 @@ pub(crate) fn acquire_workspace(cargo_target_dir: &Path) -> Result<(File, Worksp
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn temp_workspace(label: &str) -> Result<PathBuf> {
-        let directory = std::env::temp_dir().join(format!(
-            "cargo_no_alloc_workspace_{}_{label}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&directory)?;
-        Ok(directory)
-    }
+    use crate::test_support::temp_dir;
 
     #[test]
     fn acquiring_removes_the_stale_report_and_holds_the_lock_until_dropped() -> Result<()> {
-        let cwd = temp_workspace("lock")?;
+        let cwd = temp_dir("workspace_lock")?;
         let stale = cwd.join("target/no-alloc/report.json");
         std::fs::create_dir_all(stale.parent().context("report has a parent")?)?;
         std::fs::write(&stale, r#"{"roots":[]}"#)?;
@@ -97,7 +89,7 @@ mod tests {
 
     #[test]
     fn a_missing_report_is_not_an_error() -> Result<()> {
-        let cwd = temp_workspace("fresh")?;
+        let cwd = temp_dir("workspace_fresh")?;
         let (_lock, paths) = acquire_workspace(&cwd.join("target"))?;
         assert!(!paths.report_path.exists());
         std::fs::remove_dir_all(cwd)?;
@@ -109,7 +101,7 @@ mod tests {
         // What `cargo metadata` prints when run from member `a` of `/ws`.
         let json = r#"{"packages":[],"workspace_members":[],"workspace_root":"/ws","target_directory":"/ws/target"}"#;
         assert_eq!(target_directory(json)?, PathBuf::from("/ws/target"));
-        let cwd = temp_workspace("member")?;
+        let cwd = temp_dir("workspace_member")?;
         let cargo_target = cwd.join("elsewhere");
         let (lock, paths) = acquire_workspace(&cargo_target)?;
         assert_eq!(paths.report_path, cargo_target.join("no-alloc/report.json"));

@@ -322,11 +322,16 @@ fn run_case(bin: &Path, case_dir: &Path, bless: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// Ignores poisoning, so one failing test does not fail every later one.
+fn lock() -> std::sync::MutexGuard<'static, ()> {
+    CHECKER_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 #[test]
 fn ui_matrix() {
-    let _guard = CHECKER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = lock();
     let bin = cargo_no_alloc_bin();
     assert!(
         bin.is_file(),
@@ -416,11 +421,14 @@ fn checker(case: &str, args: &[&str]) -> std::process::Output {
         .expect("run cargo-no-alloc")
 }
 
+fn read_report(case: &str) -> Report {
+    let path = ui_dir().join(case).join("target/no-alloc/report.json");
+    serde_json::from_reader(fs::File::open(path).unwrap()).unwrap()
+}
+
 #[test]
 fn cached_warn_only_does_not_hide_strict_failure() {
-    let _guard = CHECKER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = lock();
     let warning = checker("direct_alloc", &["--warn-only", "--", "build"]);
     assert!(
         warning.status.success(),
@@ -432,7 +440,7 @@ fn cached_warn_only_does_not_hide_strict_failure() {
     let strict = checker("direct_alloc", &["--", "build"]);
     assert_eq!(strict.status.code(), Some(1));
     assert_eq!(warning_report, fs::read(&report_path).unwrap());
-    let report: Report = serde_json::from_reader(fs::File::open(report_path).unwrap()).unwrap();
+    let report = read_report("direct_alloc");
     assert!(!report.is_success());
 }
 
@@ -442,10 +450,7 @@ fn cached_warn_only_does_not_hide_strict_failure() {
 /// profile, so this pins the non-default profiles too.
 #[test]
 fn rerun_rechecks_non_default_profiles() {
-    let _guard = CHECKER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    let report_path = ui_dir().join("pure_arith/target/no-alloc/report.json");
+    let _guard = lock();
     for profile in [&["--release"][..], &["--profile", "release"][..]] {
         for _ in 0..2 {
             let mut args = vec!["--", "build"];
@@ -456,8 +461,7 @@ fn rerun_rechecks_non_default_profiles() {
                 "{}",
                 String::from_utf8_lossy(&output.stderr)
             );
-            let report: Report =
-                serde_json::from_reader(fs::File::open(&report_path).unwrap()).unwrap();
+            let report = read_report("pure_arith");
             assert!(
                 !report.roots.is_empty(),
                 "{profile:?}: a rerun reported no roots, so the driver did not run"
@@ -468,18 +472,13 @@ fn rerun_rechecks_non_default_profiles() {
 
 #[test]
 fn unmatched_and_non_function_roots_are_reported() {
-    let _guard = CHECKER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = lock();
     let selected = checker(
         "pure_arith",
         &["--root", "pure_arith::selected", "--", "build"],
     );
     assert!(selected.status.success());
-    let selected_report: Report = serde_json::from_reader(
-        fs::File::open(ui_dir().join("pure_arith/target/no-alloc/report.json")).unwrap(),
-    )
-    .unwrap();
+    let selected_report = read_report("pure_arith");
     assert!(selected_report
         .roots
         .iter()
@@ -505,9 +504,7 @@ fn unmatched_and_non_function_roots_are_reported() {
 
 #[test]
 fn rejects_check_and_forwards_test_runner_arguments() {
-    let _guard = CHECKER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = lock();
     assert_eq!(
         checker("pure_arith", &["--", "check"]).status.code(),
         Some(2),
@@ -540,19 +537,14 @@ fn a_bare_driver_run_says_what_is_missing() {
 /// checkable and passes like the ordinary build.
 #[test]
 fn test_mode_checks_panicking_code_by_default() {
-    let _guard = CHECKER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = lock();
     let output = checker("panic_out_of_scope", &["--", "test", "--", "--list"]);
     assert!(
         output.status.success(),
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let report: Report = serde_json::from_reader(
-        fs::File::open(ui_dir().join("panic_out_of_scope/target/no-alloc/report.json")).unwrap(),
-    )
-    .unwrap();
+    let report = read_report("panic_out_of_scope");
     assert!(!report.roots.is_empty(), "{report:#?}");
     assert!(
         report
@@ -565,19 +557,12 @@ fn test_mode_checks_panicking_code_by_default() {
 
 #[test]
 fn cargo_external_subcommand_argv_is_supported() {
-    let _guard = CHECKER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = lock();
     let path = std::env::var_os("PATH").unwrap_or_default();
-    let joined = std::env::join_paths(
-        std::iter::once(target_dir().join(if cfg!(debug_assertions) {
-            "debug"
-        } else {
-            "release"
-        }))
-        .chain(std::env::split_paths(&path)),
-    )
-    .unwrap();
+    let bin = cargo_no_alloc_bin();
+    let bin_dir = bin.parent().unwrap().to_owned();
+    let joined =
+        std::env::join_paths(std::iter::once(bin_dir).chain(std::env::split_paths(&path))).unwrap();
     let output = hermetic_checker(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
         .args(["no-alloc", "--", "build"])
         .current_dir(ui_dir().join("pure_arith"))
@@ -593,9 +578,7 @@ fn cargo_external_subcommand_argv_is_supported() {
 
 #[test]
 fn environment_interfaces_encoded_flags_and_all_crates_work() {
-    let _guard = CHECKER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = lock();
     // The variables below are the point of this test, so they are set after
     // the scrub (`CARGO_ENCODED_RUSTFLAGS` is one of the scrubbed ones).
     let environment = hermetic_checker(cargo_no_alloc_bin())
@@ -632,9 +615,7 @@ fn environment_interfaces_encoded_flags_and_all_crates_work() {
 /// the `--all-crates` run finding it.
 #[test]
 fn all_crates_flag_instruments_non_workspace_markers() {
-    let _guard = CHECKER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = lock();
 
     let default_flags = checker("all_crates_marker", &["--", "build"]);
     assert!(
@@ -642,10 +623,7 @@ fn all_crates_flag_instruments_non_workspace_markers() {
         "{}",
         String::from_utf8_lossy(&default_flags.stderr)
     );
-    let default_report: Report = serde_json::from_reader(
-        fs::File::open(ui_dir().join("all_crates_marker/target/no-alloc/report.json")).unwrap(),
-    )
-    .unwrap();
+    let default_report = read_report("all_crates_marker");
     assert!(
         default_report.roots.is_empty(),
         "expected the non-workspace marker to be silently unchecked without --all-crates: {default_report:#?}"
@@ -653,10 +631,7 @@ fn all_crates_flag_instruments_non_workspace_markers() {
 
     let all_crates = checker("all_crates_marker", &["--all-crates", "--", "build"]);
     assert_eq!(all_crates.status.code(), Some(1));
-    let all_crates_report: Report = serde_json::from_reader(
-        fs::File::open(ui_dir().join("all_crates_marker/target/no-alloc/report.json")).unwrap(),
-    )
-    .unwrap();
+    let all_crates_report = read_report("all_crates_marker");
     assert!(
         all_crates_report
             .roots
@@ -669,9 +644,7 @@ fn all_crates_flag_instruments_non_workspace_markers() {
 
 #[test]
 fn multi_crate_report_is_deterministic() {
-    let _guard = CHECKER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = lock();
     let first = checker("multi_crate", &["--", "build"]);
     assert!(first.status.success());
     let report_path = ui_dir().join("multi_crate/target/no-alloc/report.json");
@@ -686,9 +659,7 @@ fn multi_crate_report_is_deterministic() {
 /// Cargo's exit status, when the only failure is a finding.
 #[test]
 fn summary_line_ends_the_run() {
-    let _guard = CHECKER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = lock();
     for (case, code, summary) in [
         (
             "direct_alloc",
@@ -719,9 +690,7 @@ fn summary_line_ends_the_run() {
 #[test]
 fn workspace_member_run_reports_in_the_workspace_target_dir(
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let _guard = CHECKER_TEST_LOCK
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = lock();
     let workspace = ui_dir().join("multi_crate");
     let report_path = workspace.join("target/no-alloc/report.json");
     let _ = fs::remove_file(&report_path);
@@ -733,7 +702,7 @@ fn workspace_member_run_reports_in_the_workspace_target_dir(
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(0), "{stderr}");
     assert!(!workspace.join("a/target").exists(), "{stderr}");
-    let report: Report = serde_json::from_reader(fs::File::open(&report_path)?)?;
+    let report = read_report("multi_crate");
     assert!(
         report
             .roots
