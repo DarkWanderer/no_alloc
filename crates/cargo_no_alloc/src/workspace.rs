@@ -2,7 +2,6 @@
 //! on it.
 
 use anyhow::{Context, Result};
-use fs2::FileExt;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 
@@ -41,7 +40,7 @@ pub(crate) fn acquire_workspace(cargo_target_dir: &Path) -> Result<(File, Worksp
     fs::create_dir_all(cargo_target_dir)?;
     let lock_path = cargo_target_dir.join("no-alloc.lock");
     let lock = File::create(&lock_path)?;
-    lock.lock_exclusive()
+    lock.lock()
         .with_context(|| format!("failed to lock {}", lock_path.display()))?;
     let report_path = target_dir.join("report.json");
     match fs::remove_file(&report_path) {
@@ -87,10 +86,10 @@ mod tests {
 
         // A second claimant is excluded for as long as the File lives...
         let rival = File::create(cwd.join("target/no-alloc.lock"))?;
-        assert!(rival.try_lock_exclusive().is_err());
+        assert!(rival.try_lock().is_err());
         // ...and only for that long.
         drop(lock);
-        assert!(rival.try_lock_exclusive().is_ok());
+        assert!(rival.try_lock().is_ok());
 
         std::fs::remove_dir_all(cwd)?;
         Ok(())
