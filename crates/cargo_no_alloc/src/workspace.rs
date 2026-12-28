@@ -62,10 +62,14 @@ pub(crate) fn acquire_workspace(cargo_target_dir: &Path) -> Result<(File, Worksp
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::temp_dir;
+    use crate::test_support::{lock_fake_rustc, temp_dir};
 
     #[test]
     fn acquiring_removes_the_stale_report_and_holds_the_lock_until_dropped() -> Result<()> {
+        // Dropping the File releases the lock only once no other process
+        // holds a copy of the descriptor, and a child another test is
+        // spawning holds one until it execs.
+        let _guard = lock_fake_rustc();
         let cwd = temp_dir("workspace_lock")?;
         let stale = cwd.join("target/no-alloc/report.json");
         std::fs::create_dir_all(stale.parent().context("report has a parent")?)?;
