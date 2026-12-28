@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Documented `NO_ALLOC_WARN_ONLY` and `NO_ALLOC_ROOTS`, and corrected the
+  claim that every run is a full rebuild
+  ([docs/reference/usage.md](docs/reference/usage.md#rebuild-on-every-run)).
+
 ## [0.4.0] - 2026-12-20
 
 ### Changed

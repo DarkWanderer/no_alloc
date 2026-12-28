@@ -19,11 +19,25 @@ and must stay buildable and testable on stable.
 Keep rustc-internals types out of them; convert at the boundary in
 `no_alloc_analysis`.
 
+### Bumping the nightly
+
+Renovate is disabled for the pin (`.github/renovate.json5`); bump it by hand:
+
+1. Replace the date, rustc release and commit hash everywhere this lists:
+   `git grep -nE 'nightly-2026-12-20|1\.103\.0|1e69bab43' -- ':!CHANGELOG.md' ':!tests/ui/'`
+2. Re-audit the [intrinsic](docs/architecture/traversal.md#why-intrinsics-are-classified-not-rejected)
+   and [panic](docs/architecture/traversal.md#why-panic-entry-points-are-an-allowlist)
+   tables against the new sysroot.
+3. [Re-bless](#regression-tests) the UI snapshots and explain any changed verdict.
+4. Re-run the [iterator measurements](#iterator-measurements).
+5. Add a `CHANGELOG.md` entry: users must reinstall the toolchain.
+
 ## Build and test
 
 ```bash
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
+cargo build --workspace   # tests/ui.rs runs the built binaries; cargo test does not build them
 cargo test --workspace
 cargo llvm-cov --workspace --summary-only -- --skip ui_matrix
 cargo bench
@@ -100,9 +114,8 @@ traversal change, re-run the example in every configuration
 ## Manual verification
 
 `cargo no-alloc` invokes `cargo build`/`cargo test`, never `cargo check`:
-the monomorphized graph does not populate without reaching codegen. Every
-run cleans first ([`docs/architecture/design.md`](docs/architecture/design.md#invocation)), so a
-manual run against a fixture is always a full rebuild.
+the monomorphized graph does not populate without reaching codegen. What each
+run rebuilds: [`docs/reference/usage.md`](docs/reference/usage.md#rebuild-on-every-run).
 
 ## Releasing
 

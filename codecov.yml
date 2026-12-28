@@ -11,9 +11,6 @@ ignore:
   - "tests/"
   - "benches/"
   - "examples/"
-  # RUSTC_WRAPPER conflict between cargo-llvm-cov and cargo-no-alloc's own
-  # driver-injection mechanism means this crate cannot currently be
-  # instrumented via the ui_matrix test suite (see ci.yml). Counting it as
-  # 0% would make the project total permanently and misleadingly low for a
-  # reason unrelated to actual test coverage.
+  # Only the ui_matrix suite exercises this crate, and it cannot be measured
+  # (see ci.yml); counting it as 0% would misstate the project total.
   - "crates/no_alloc_analysis/"

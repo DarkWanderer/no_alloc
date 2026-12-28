@@ -47,44 +47,34 @@ instead.
 
 ## Cargo configuration
 
-Unless `RUSTFLAGS` or `CARGO_ENCODED_RUSTFLAGS` is set, the checked build uses
-the `build.rustflags` / `target.<host>.rustflags` from your Cargo config, as a
-plain `cargo build` would; `target.'cfg(...)'.rustflags` is not supported and
-the run is refused (put those flags in `RUSTFLAGS`). A `rustc-wrapper` or
-`rustc-workspace-wrapper` in Cargo config (or its `CARGO_BUILD_*` environment
-form) is ignored for the run with a warning, because the driver must be the
-only wrapper; the `RUSTC_WRAPPER` and `RUSTC_WORKSPACE_WRAPPER` environment
-variables are refused (unset them for the run, e.g.
-`env -u RUSTC_WRAPPER cargo no-alloc ...`). The checker compiles with the
-`rustc` found on `PATH`, so a configured `build.rustc` is refused (a substitute compiler could add
-`--cfg` flags the checked build would not see), as are the `RUSTC` and
-`CARGO_BUILD_RUSTC` variables. A configured
-`build.target` (`[build] target`, `CARGO_BUILD_TARGET`, `--config`) is
-refused, since the checker always builds for the host; so is a workspace
-member's `default-target` / `forced-target` (`per-package-target`). Keys starting
-`NO_ALLOC_` in Cargo's `[env]` table are refused.
+The checked build must be the build Cargo would make, so configuration the
+checker cannot honour is refused:
 
-A non-UTF-8 `RUSTFLAGS` or `CARGO_ENCODED_RUSTFLAGS` is refused. These
-configuration refusals (rustc override, `RUSTC_WRAPPER`, ambient
-immediate-abort without `--build-std`, non-UTF-8 flags) persist a failing
+| Setting | Effect |
+| --- | --- |
+| `RUSTFLAGS`, `CARGO_ENCODED_RUSTFLAGS` | Used; refused if not UTF-8 |
+| `build.rustflags`, `target.<host>.rustflags` | Used when neither variable above is set |
+| `target.'cfg(...)'.rustflags` | Refused when neither variable above is set; put the flags in `RUSTFLAGS` |
+| `build.rustc-wrapper`, `build.rustc-workspace-wrapper` (config or `CARGO_BUILD_*`) | Ignored with a warning |
+| `RUSTC_WRAPPER`, `RUSTC_WORKSPACE_WRAPPER` | Refused; run `env -u RUSTC_WRAPPER cargo no-alloc ...` |
+| `build.rustc`, `RUSTC`, `CARGO_BUILD_RUSTC` | Refused; the `rustc` on `PATH` is used |
+| `build.target` (config, `CARGO_BUILD_TARGET`, `--config`), a member's `default-target` / `forced-target` | Refused |
+| `NO_ALLOC_*` keys in Cargo's `[env]` table | Refused |
+
+Every configuration refusal, including the
+[pre-build sysroot guard](#mixed-sysroot-guards), persists a failing
 `report.json`; operational errors and argument errors do not.
 
 ### Why configuration is imported or refused
 
-The checked build must be the build Cargo would make. The checker exports
-`RUSTFLAGS`/`CARGO_ENCODED_RUSTFLAGS`, which Cargo prefers over config
-rustflags, so when the caller sets neither it reads the effective
-`build.rustflags` / `target.<host>.rustflags` with `cargo config get` and
-exports them ahead of its own flags, using Cargo's precedence (a non-empty
-target list shadows `build`; an empty one does not; they never merge). When
-the caller sets a variable, Cargo would ignore config, so nothing is
-imported. The driver links its own rustc and ignores the binary Cargo passes
-it, so a substitute compiler would shape the shipped build and not the
-checked one; hence the `build.rustc`/`RUSTC` refusal and the driver's argv[1]
-check. The checker always builds `--target <host>`, hence the target
-refusals. Cargo's `[env]` table fills any variable a spawned process leaves
-unset, hence the `NO_ALLOC_` refusal; the checker also sets every
-`NO_ALLOC_*` variable it uses explicitly.
+The checker exports its own rustflags, which Cargo prefers over config, so it
+reads the config flags with `cargo config get` and exports them ahead of its
+own, using Cargo's precedence (a non-empty target list shadows `build`; an
+empty one does not; they never merge). The driver must be the only wrapper. It
+links its own rustc and ignores the binary Cargo passes it, so a substitute
+compiler would shape the shipped build and not the checked one. The checker
+always builds `--target <host>`. Cargo's `[env]` table fills any variable a
+spawned process leaves unset, so it could reconfigure the driver.
 
 ## Exit codes
 
@@ -128,18 +118,20 @@ Recording the environment per root preserves the real configuration when one
 Cargo build contains both host and target artifacts. The report-level
 `panic_strategy` is omitted when those artifacts disagree.
 
-## Logging
+## Environment variables
 
-`NO_ALLOC_LOG` is a `tracing` env-filter (for example `NO_ALLOC_LOG=debug`).
-It applies to both `cargo-no-alloc` and the driver. Logging is off by
-default and goes to stderr.
+| Variable | Effect |
+| --- | --- |
+| `NO_ALLOC_WARN_ONLY` | Exactly `1` acts as `--warn-only`, so findings exit 0; any other value is ignored. No flag turns it back off. |
+| `NO_ALLOC_ROOTS` | Comma-separated paths added to those given by `--root`; empty entries are dropped. |
+| `NO_ALLOC_LOG` | `tracing` env-filter (for example `debug`) for `cargo-no-alloc` and the driver; logs go to stderr, off by default. |
 
-## Clean rebuild on every run
+## Rebuild on every run
 
-Every invocation runs `cargo clean --quiet` on the checker's target first,
-so every run is a from-scratch rebuild. This keeps Cargo's build cache from hiding a
-checker configuration change ([`design.md`](../architecture/design.md#invocation)), at the
-cost of full compile time on every run.
+Every run rebuilds the workspace members
+([why](../architecture/design.md#invocation)). Dependencies, and the standard
+library under `--build-std` or `--strict`, stay cached after the first run;
+`--all-crates` rebuilds everything.
 
 ## Strict mode
 
@@ -150,7 +142,7 @@ them too. It rebuilds the crate and the standard library with
 `-Zunstable-options -Cpanic=immediate-abort` (implying `--build-std`, and
 incompatible with `-- test`, `--tests` and `--all-targets`, which rustc will
 not build under an abort strategy), so every panic lowers to a bare `abort()`
-the traversal walks to. The sysroot rebuild makes each run take minutes.
+the traversal walks to.
 
 The checker supplies the strategy rather than the crate's manifest because
 the manifest spelling (`[profile.dev] panic = "immediate-abort"`) needs

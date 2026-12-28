@@ -44,13 +44,13 @@ cargo +nightly-2026-12-20 no-alloc -- build
 Or set `channel = "nightly-2026-12-20"` in the project's
 `rust-toolchain.toml` and run `cargo no-alloc -- build`.
 
-Full reference: [`docs/reference/usage.md`](docs/reference/usage.md).
+Full reference: [`docs/reference/usage.md`](https://github.com/DarkWanderer/no_alloc/blob/main/docs/reference/usage.md).
 
 ## Documentation
 
-- [Documentation index](docs/README.md)
-- [Guarantees and limitations](docs/architecture/guarantees.md)
-- [Contributing](CONTRIBUTING.md)
+- [Documentation index](https://github.com/DarkWanderer/no_alloc/blob/main/docs/README.md)
+- [Guarantees and limitations](https://github.com/DarkWanderer/no_alloc/blob/main/docs/architecture/guarantees.md)
+- [Contributing](https://github.com/DarkWanderer/no_alloc/blob/main/CONTRIBUTING.md)
 
 ## License
 
