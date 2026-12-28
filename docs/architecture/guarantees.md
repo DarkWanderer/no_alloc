@@ -70,12 +70,10 @@ panic lang item a failing `Assert` calls — lowers to a bare `abort()` with no
 handler call. The panic table is not consulted: the traversal walks panic
 paths, `Assert`'s included, as ordinary edges and finds
 `core::intrinsics::abort_immediate` at the end of them, so in that mode
-there is no panic-path carve-out at all (`panic_paths: "checked"`). It
-costs a full sysroot rebuild per run, and it cannot be combined with
-`-- test` ([`usage.md`](../reference/usage.md#strict-mode)). Its verdict is
-about the build the checker made: a crate shipped with `panic = "unwind"` and
-checked with `--strict` still has an allocating panic runtime in its shipped
-binary.
+there is no panic-path carve-out at all (`panic_paths: "checked"`). Its
+verdict is about the build the checker made: a crate shipped with
+`panic = "unwind"` and checked with `--strict` still has an allocating panic
+runtime in its shipped binary. Usage: [strict mode](../reference/usage.md#strict-mode).
 
 Measured over the 35 iterator patterns in `examples/iterators`, the default
 mode passes 33 under both `panic = "unwind"` and `panic = "abort"`, and

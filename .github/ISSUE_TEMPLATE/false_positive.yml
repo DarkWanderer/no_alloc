@@ -17,9 +17,10 @@ body:
         - `dyn` virtual dispatch
         - inline assembly
         - a foreign or otherwise MIR-less callee
-        - an `Assert` terminator under `panic=unwind` (indexing, arithmetic
-          overflow checks, etc. in a debug build — see README's "Guarantee
-          and limitations")
+        - under `--strict` only: an `Assert` terminator (indexing, overflow
+          checks, etc.) in a build script or proc-macro
+
+        Full scope: [guarantees](https://github.com/DarkWanderer/no_alloc/blob/main/docs/architecture/guarantees.md).
 
         Please check the `reason` in your `report.json` entry against this
         list before filing. If you're not sure, file anyway and say so — the
@@ -32,9 +33,8 @@ body:
       options:
         - label: >-
             I checked the `reason` in my report and it does not match one of
-            the documented exclusions above (function pointer, `dyn`
-            dispatch, inline asm, MIR-less callee, or `Assert` under
-            `panic=unwind`) — or I'm not sure and am flagging that below.
+            the documented exclusions above — or I'm not sure and am
+            flagging that below.
           required: true
 
   - type: textarea
@@ -58,17 +58,15 @@ body:
       required: true
 
   - type: dropdown
-    id: panic-strategy
+    id: strict
     attributes:
-      label: Panic strategy in effect
+      label: Was `--strict` used?
       description: >-
-        The `panic` setting under `[profile.*]` for the profile you built
-        with — check your manifest, don't guess. "unwind" is Rust's default
-        when the setting is absent.
+        Panic paths are checked only under
+        [`--strict`](https://github.com/DarkWanderer/no_alloc/blob/main/docs/reference/usage.md#strict-mode).
       options:
-        - "abort"
-        - "unwind (default, unset)"
-        - "not sure"
+        - "no"
+        - "yes"
     validations:
       required: true
 
@@ -78,10 +76,8 @@ body:
       label: Where is the `#[no_alloc]` marker?
       description: >-
         Whether the marked function is inside your workspace or in a
-        dependency changes which crates get instrumented — see README's
-        `--all-crates` section. A marker outside the workspace, built
-        without `--all-crates`, is silently never analyzed rather than
-        rejected, which can look like a different problem.
+        dependency changes which crates get instrumented — see
+        [instrumentation scope](https://github.com/DarkWanderer/no_alloc/blob/main/docs/reference/usage.md#instrumentation-scope).
       options:
         - Inside the workspace
         - In a registry/path dependency, built with --all-crates
