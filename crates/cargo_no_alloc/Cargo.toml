@@ -26,7 +26,6 @@ pkg-fmt = "tgz"
 
 [dependencies]
 anyhow = { workspace = true }
-fs2 = { workspace = true }
 no_alloc_analysis = { workspace = true }
 no_alloc_report = { workspace = true }
 serde_json = { workspace = true }

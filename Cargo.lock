@@ -55,7 +55,6 @@ name = "cargo-no-alloc"
 version = "0.4.0"
 dependencies = [
  "anyhow",
- "fs2",
  "no_alloc_analysis",
  "no_alloc_report",
  "serde_json",
@@ -221,16 +220,6 @@ name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
-
-[[package]]
-name = "fs2"
-version = "0.4.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9564fc758e15025b46aa6643b1b77d047d1a56a1aea6e01002ac0c7026876213"
-dependencies = [
- "libc",
- "winapi",
-]
 
 [[package]]
 name = "futures-core"

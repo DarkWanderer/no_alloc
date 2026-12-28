@@ -8,6 +8,10 @@ use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::Path;
 
+/// A URL, not a repository path: an installed checker has no `docs/` beside it.
+pub(crate) const GUARANTEES_URL: &str =
+    "https://github.com/DarkWanderer/no_alloc/blob/main/docs/architecture/guarantees.md";
+
 // A cargo subcommand is expected to answer `--help`/`-h`; kept as a plain
 // string (rather than built from `Invocation`'s fields) so it reads as the
 // user-facing contract, not an implementation detail that happens to leak.
@@ -27,14 +31,24 @@ Options:
       --strict       Also check panic paths: compile everything, std
                      included, with -Cpanic=immediate-abort so a panic
                      lowers to a bare abort() the analysis can walk to.
-                     Implies --build-std; cannot be combined with `test`.
-                     See docs/architecture/guarantees.md
+                     Implies --build-std; cannot be combined with `test`
       --warn-only    Report findings on stderr without failing the build
       --root PATH    Additionally check an unannotated function by its
                      canonical path (repeatable; a value may also be a
                      comma-separated list)
   -h, --help         Print this help and exit
   -V, --version      Print version information and exit";
+
+/// The checker's own options that Cargo has no option of the same name for, so
+/// one among the Cargo arguments can only be misplaced. `--help` and
+/// `--version` are left out: they are Cargo's to answer there.
+const CHECKER_OPTIONS: &[&str] = &[
+    "--all-crates",
+    "--build-std",
+    "--strict",
+    "--warn-only",
+    "--root",
+];
 
 /// Cargo target selections that always pull in a libtest harness, which
 /// cannot be built under `--strict` (see the `-- test` rejection).
@@ -281,7 +295,10 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Parse
                 roots.extend(parse_root_value(value.trim_start_matches("--root="))?);
             }
             value if value.starts_with('-') => {
-                bail!("unknown checker option `{value}`; see `cargo no-alloc --help`")
+                bail!(
+                    "unknown checker option `{value}`; Cargo options go after `--`, e.g. \
+                     `cargo no-alloc -- -p b`; see `cargo no-alloc --help`"
+                )
             }
             _ => break,
         }
@@ -306,7 +323,7 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Parse
         !(std_mode.is_strict() && command == CargoCommand::Test),
         "`--strict` cannot be combined with `-- test`: rustc refuses to build a test harness \
          under the abort panic strategy `--strict` compiles with. Use `--strict -- build`, \
-         or `-- test` without `--strict` (see docs/architecture/guarantees.md)"
+         or `-- test` without `--strict` (see {GUARANTEES_URL})"
     );
     for arg in split_at_separator(&cargo).0 {
         ensure!(
@@ -316,10 +333,14 @@ pub(crate) fn parse_args(args: impl IntoIterator<Item = String>) -> Result<Parse
                 && !arg.starts_with("--target-dir="),
             "Cargo target options conflict with no_alloc's dedicated checker target"
         );
+        let flag = arg.split('=').next().unwrap_or(arg);
+        ensure!(
+            !CHECKER_OPTIONS.contains(&flag),
+            "`{flag}` is a checker option; it goes before `--` and the Cargo command"
+        );
         // The same wall `-- test` hits, reached through target selection
         // instead of the subcommand: these all compile libtest harnesses,
         // which rustc will not build under an abort panic strategy.
-        let flag = arg.split('=').next().unwrap_or(arg);
         ensure!(
             !std_mode.is_strict() || !TEST_HARNESS_SELECTORS.contains(&flag),
             "`--strict` cannot build test-harness targets (`{flag}`): rustc refuses to build a \
@@ -576,9 +597,34 @@ mod tests {
             unknown.to_string().contains("cargo no-alloc --help"),
             "{unknown}"
         );
+        assert!(
+            unknown.to_string().contains("cargo no-alloc -- -p b"),
+            "{unknown}"
+        );
         assert!(parse(&["cargo-no-alloc", "--", "run"]).is_err());
         assert!(parse(&["cargo-no-alloc", "--", "build", "--target", "x"]).is_err());
         assert!(parse(&["cargo-no-alloc", "--", "build", "--target-dir=x"]).is_err());
+    }
+
+    #[test]
+    fn checker_options_among_cargo_arguments_are_errors() -> Result<()> {
+        for option in CHECKER_OPTIONS.iter().copied().chain(["--root=a::f"]) {
+            for args in [
+                vec!["--", option],
+                vec!["--", "build", option],
+                vec!["test", option],
+            ] {
+                let error = parse(&[&["cargo-no-alloc"], &args[..]].concat())
+                    .expect_err(&format!("{args:?} must be rejected"));
+                assert!(error.to_string().contains("before `--`"), "{error}");
+            }
+            // Past the second separator it is the test runner's own argument.
+            parse(&["cargo-no-alloc", "--", "test", "--", option])?;
+        }
+        for cargo_arg in ["-p", "--keep-going", "--help", "--strictly"] {
+            parse(&["cargo-no-alloc", "--", "build", cargo_arg])?;
+        }
+        Ok(())
     }
 
     #[test]
@@ -637,18 +683,13 @@ mod tests {
     fn help_text_documents_every_flag_parse_args_accepts() {
         // Kept as a content check (rather than duplicating the text) so the
         // help output can't silently drift from what `parse_args` parses.
-        for flag in [
-            "--all-crates",
-            "--build-std",
-            "--strict",
-            "--warn-only",
-            "--root",
+        for flag in CHECKER_OPTIONS.iter().copied().chain([
             "--help",
             "-h",
             "--version",
             "-V",
             "[build|test]",
-        ] {
+        ]) {
             assert!(HELP_TEXT.contains(flag), "help text missing `{flag}`");
         }
     }

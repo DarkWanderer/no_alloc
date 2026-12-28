@@ -206,7 +206,7 @@ fn visit<'tcx>(
                 // An intrinsic has no body of its own; `local` was passed
                 // down unchanged from the body whose MIR contains the call.
                 match codegen_fallback(tcx, local, instance, intrinsic) {
-                    Some(fallback) => ensure_sufficient_stack(|| {
+                    Some(fallback) => {
                         let fallback_local = local && tcx.should_codegen_locally(fallback);
                         visit(
                             walk,
@@ -216,7 +216,7 @@ fn visit<'tcx>(
                             visited,
                             stack,
                         )
-                    }),
+                    }
                     None => None,
                 }
             }
@@ -285,12 +285,9 @@ fn visit<'tcx>(
         for edge in edges {
             match edge {
                 Edge::None => {}
-                // A std-heavy call graph can nest deeply enough to blow the
-                // native stack (this is plain recursion, no depth limit of
-                // its own) — `ensure_sufficient_stack` is the same guard
-                // rustc's own recursive queries use, growing onto a fresh
-                // stack segment before that happens rather than SIGSEGVing
-                // the driver.
+                // Recursion depth is bounded only by the compiler thread's
+                // stack: an overflow crashes the driver, so it fails the
+                // build and cannot produce a false pass.
                 Edge::Resolved(callee, span) => {
                     // Mirrors the collector: a callee is codegened here only
                     // if its caller is and `should_codegen_locally` agrees.
@@ -298,9 +295,7 @@ fn visit<'tcx>(
                     let callee_local = local
                         && (matches!(callee.def, InstanceKind::Intrinsic(_))
                             || tcx.should_codegen_locally(callee));
-                    match ensure_sufficient_stack(|| {
-                        visit(walk, callee, callee_local, span, visited, stack)
-                    }) {
+                    match visit(walk, callee, callee_local, span, visited, stack) {
                         Some(Finding::Violation(chain)) => {
                             stack.pop();
                             return Some(Finding::Violation(chain));
@@ -790,14 +785,6 @@ fn classify_terminator<'tcx>(
     }
 
     edges
-}
-
-/// rustc removed `rustc_data_structures::stack::ensure_sufficient_stack`
-/// (stack growth) in favour of a fixed, larger thread stack for the compiler
-/// thread, which this analysis runs on. The single call site wrapper is kept so
-/// growth can be reinstated in one place if deep graphs overflow.
-fn ensure_sufficient_stack<R>(f: impl FnOnce() -> R) -> R {
-    f()
 }
 
 /// The lang item `codegen_assert_terminator` (`rustc_codegen_ssa`) calls

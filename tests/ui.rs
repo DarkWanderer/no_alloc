@@ -521,6 +521,18 @@ fn rejects_check_and_forwards_test_runner_arguments() {
     );
 }
 
+/// Tracing is off by default, so stderr is the only place the reason shows.
+#[test]
+fn a_bare_driver_run_says_what_is_missing() {
+    let output = hermetic_checker(cargo_no_alloc_bin().with_file_name("no-alloc-driver"))
+        .env("LD_LIBRARY_PATH", format!("{}/lib", sysroot()))
+        .output()
+        .expect("run no-alloc-driver");
+    assert_eq!(output.status.code(), Some(1));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("missing rustc invocation"), "{stderr}");
+}
+
 /// Cargo builds tests under `panic=unwind` whatever the profile says, which
 /// used to reject every `Assert` and every unwrap. With panic paths out of
 /// scope by default (docs/architecture/guarantees.md, 'Why panic paths are out of scope by
