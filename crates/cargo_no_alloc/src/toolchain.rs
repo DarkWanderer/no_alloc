@@ -205,8 +205,7 @@ pub(crate) fn find_driver() -> Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::FAKE_RUSTC;
-    use std::os::unix::fs::PermissionsExt;
+    use crate::test_support::{lock_fake_rustc, temp_dir, write_executable};
 
     #[test]
     fn ld_library_path_without_existing_value() {
@@ -240,23 +239,13 @@ mod tests {
 
     #[test]
     fn verify_pinned_toolchain_accepts_the_pinned_version() -> Result<()> {
-        let _guard = FAKE_RUSTC
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory = std::env::temp_dir().join(format!(
-            "cargo_no_alloc_toolchain_ok_{}_{}",
-            std::process::id(),
-            line!()
-        ));
-        std::fs::create_dir_all(&directory)?;
+        let _guard = lock_fake_rustc();
+        let directory = temp_dir("toolchain_ok")?;
         let fake_rustc = directory.join("rustc");
-        std::fs::write(
+        write_executable(
             &fake_rustc,
             "#!/bin/sh\nprintf 'release: 1.103.0-nightly\\ncommit-hash: 1e69bab43\\nhost: x86_64-unknown-linux-gnu\\n'\n",
         )?;
-        let mut permissions = std::fs::metadata(&fake_rustc)?.permissions();
-        permissions.set_mode(0o755);
-        std::fs::set_permissions(&fake_rustc, permissions)?;
 
         let result = verify_pinned_toolchain(&fake_rustc.to_string_lossy(), RERUN_CHECKER);
         std::fs::remove_dir_all(directory)?;
@@ -267,20 +256,13 @@ mod tests {
     /// both spellings, so nothing downstream can use a different compiler.
     #[test]
     fn a_validated_rustc_is_the_path_that_passed_the_probe() -> Result<()> {
-        let _guard = FAKE_RUSTC
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory =
-            std::env::temp_dir().join(format!("cargo_no_alloc_validated_{}", std::process::id()));
-        std::fs::create_dir_all(&directory)?;
+        let _guard = lock_fake_rustc();
+        let directory = temp_dir("validated")?;
         let fake_rustc = directory.join("rustc");
-        std::fs::write(
+        write_executable(
             &fake_rustc,
             "#!/bin/sh\nprintf 'release: 1.103.0-nightly\\ncommit-hash: 1e69bab43\\nhost: x86_64-unknown-linux-gnu\\n'\n",
         )?;
-        let mut permissions = std::fs::metadata(&fake_rustc)?.permissions();
-        permissions.set_mode(0o755);
-        std::fs::set_permissions(&fake_rustc, permissions)?;
 
         let validated = ValidatedRustc::verify(fake_rustc.clone());
         std::fs::remove_dir_all(directory)?;
@@ -294,23 +276,13 @@ mod tests {
 
     #[test]
     fn verify_pinned_toolchain_rejects_a_mismatched_version() -> Result<()> {
-        let _guard = FAKE_RUSTC
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory = std::env::temp_dir().join(format!(
-            "cargo_no_alloc_toolchain_bad_{}_{}",
-            std::process::id(),
-            line!()
-        ));
-        std::fs::create_dir_all(&directory)?;
+        let _guard = lock_fake_rustc();
+        let directory = temp_dir("toolchain_bad")?;
         let fake_rustc = directory.join("rustc");
-        std::fs::write(
+        write_executable(
             &fake_rustc,
             "#!/bin/sh\nprintf 'release: 1.98.0-stable\\ncommit-hash: deadbeef00\\nhost: x86_64-unknown-linux-gnu\\n'\n",
         )?;
-        let mut permissions = std::fs::metadata(&fake_rustc)?.permissions();
-        permissions.set_mode(0o755);
-        std::fs::set_permissions(&fake_rustc, permissions)?;
 
         let error = verify_pinned_toolchain(&fake_rustc.to_string_lossy(), RERUN_CHECKER)
             .expect_err("mismatched toolchain must be rejected");

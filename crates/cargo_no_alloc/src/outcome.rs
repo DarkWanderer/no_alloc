@@ -399,7 +399,23 @@ pub(crate) fn finalize(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use no_alloc_report::{Environment, RootVerdict};
+    use crate::test_support::temp_dir;
+    use no_alloc_report::{Environment, PanicPaths, RootVerdict};
+
+    fn sample_environment() -> Environment {
+        Environment {
+            panic_strategy: PanicStrategy::ImmediateAbort,
+            panic_paths: PanicPaths::Checked,
+            opt_level: "No".into(),
+            mir_opt_level: 1,
+            overflow_checks: false,
+            debug_assertions: false,
+            target_triple: "x86_64-unknown-linux-gnu".into(),
+            rustc_version: "1.101.0-nightly".into(),
+            all_crates: false,
+            build_std: true,
+        }
+    }
 
     #[test]
     fn aggregate_detects_immediate_abort_even_when_fragments_disagree() -> Result<()> {
@@ -410,27 +426,14 @@ mod tests {
         // `report.json`'s own sake — but `aggregate`'s second return value
         // must still see the `ImmediateAbort` fragment, or the safety net in
         // `run` never fires.
-        let directory = std::env::temp_dir().join(format!(
-            "cargo_no_alloc_aggregate_conflict_{}_{}",
-            std::process::id(),
-            line!()
-        ));
-        std::fs::create_dir_all(&directory)?;
+        let directory = temp_dir("aggregate_conflict")?;
         let root = |name: &str, panic_strategy| RootVerdict {
             root: name.to_owned(),
             instance: name.to_owned(),
             verdict: Verdict::Pass,
             environment: Some(Environment {
                 panic_strategy,
-                panic_paths: no_alloc_report::PanicPaths::Checked,
-                opt_level: "No".into(),
-                mir_opt_level: 1,
-                overflow_checks: false,
-                debug_assertions: false,
-                target_triple: "x86_64-unknown-linux-gnu".into(),
-                rustc_version: "1.101.0-nightly".into(),
-                all_crates: false,
-                build_std: true,
+                ..sample_environment()
             }),
         };
         ReportFragment {
@@ -484,18 +487,7 @@ mod tests {
                 root: "a".into(),
                 instance: "a".into(),
                 verdict: Verdict::Pass,
-                environment: Some(Environment {
-                    panic_strategy: PanicStrategy::ImmediateAbort,
-                    panic_paths: no_alloc_report::PanicPaths::Checked,
-                    opt_level: "No".into(),
-                    mir_opt_level: 1,
-                    overflow_checks: false,
-                    debug_assertions: false,
-                    target_triple: "x86_64-unknown-linux-gnu".into(),
-                    rustc_version: "1.101.0-nightly".into(),
-                    all_crates: false,
-                    build_std: true,
-                }),
+                environment: Some(sample_environment()),
             }],
             panic_strategy: Some(PanicStrategy::ImmediateAbort),
             ..Report::default()
@@ -539,12 +531,7 @@ mod tests {
 
     #[test]
     fn aggregate_ignores_non_json_and_reports_unmatched() -> Result<()> {
-        let directory = std::env::temp_dir().join(format!(
-            "cargo_no_alloc_aggregate_{}_{}",
-            std::process::id(),
-            line!()
-        ));
-        std::fs::create_dir_all(&directory)?;
+        let directory = temp_dir("aggregate")?;
         std::fs::write(directory.join("ignore.txt"), "not json")?;
         ReportFragment {
             report: Report::default(),
@@ -625,15 +612,11 @@ mod tests {
                 verdict: Verdict::Pass,
                 environment: Some(Environment {
                     panic_strategy: PanicStrategy::Unwind,
-                    panic_paths: no_alloc_report::PanicPaths::OutOfScope,
-                    opt_level: "No".into(),
-                    mir_opt_level: 1,
+                    panic_paths: PanicPaths::OutOfScope,
                     overflow_checks: true,
                     debug_assertions: true,
-                    target_triple: "x86_64-unknown-linux-gnu".into(),
-                    rustc_version: "1.101.0-nightly".into(),
-                    all_crates: false,
                     build_std: false,
+                    ..sample_environment()
                 }),
             }],
             panic_strategy: Some(PanicStrategy::Unwind),
@@ -649,10 +632,7 @@ mod tests {
         mixed_sysroot: bool,
         warn_only: bool,
     ) -> Result<(Outcome, Report)> {
-        let directory = std::env::temp_dir().join(format!(
-            "cargo_no_alloc_finalize_{}_{label}",
-            std::process::id()
-        ));
+        let directory = temp_dir(&format!("finalize_{label}"))?;
         let path = directory.join("target/no-alloc/report.json");
         let outcome = finalize(report, &path, status(cargo_exit), mixed_sysroot, warn_only)?;
         let persisted = serde_json::from_reader(File::open(&path)?)?;
@@ -867,9 +847,8 @@ mod tests {
 
     #[test]
     fn refuse_configuration_is_a_no_op_without_reasons_and_records_them_otherwise() -> Result<()> {
-        let path = std::env::temp_dir()
-            .join(format!("cargo_no_alloc_refuse_cfg_{}", std::process::id()))
-            .join("target/no-alloc/report.json");
+        let directory = temp_dir("refuse_cfg")?;
+        let path = directory.join("target/no-alloc/report.json");
         refuse_configuration(&path, Vec::new())?;
         assert!(!path.exists());
         let error = refuse_configuration(&path, vec!["b".into(), "a".into()])
@@ -878,11 +857,7 @@ mod tests {
         assert!(error.to_string().contains("nothing was built"), "{error}");
         let persisted: Report = serde_json::from_reader(File::open(&path)?)?;
         assert_eq!(persisted.selection_errors, ["a", "b"]);
-        fs::remove_dir_all(
-            path.ancestors()
-                .nth(3)
-                .context("report path has a root directory")?,
-        )?;
+        fs::remove_dir_all(directory)?;
         Ok(())
     }
 }

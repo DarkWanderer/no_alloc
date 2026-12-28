@@ -106,22 +106,17 @@ pub(crate) fn preflight(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{strings, FAKE_RUSTC};
-    use std::os::unix::fs::PermissionsExt;
+    use crate::test_support::{lock_fake_rustc, strings, temp_dir, write_executable};
 
     /// A fake `cargo` that answers `config get <key>` from a small table, so
     /// the whole sequence runs without a process-wide environment: the binary
     /// is passed in, not read from `CARGO`.
     fn fake_cargo(label: &str, answers: &str) -> Result<(std::path::PathBuf, std::path::PathBuf)> {
-        let directory = std::env::temp_dir().join(format!(
-            "cargo_no_alloc_preflight_{}_{label}",
-            std::process::id()
-        ));
-        std::fs::create_dir_all(&directory)?;
+        let directory = temp_dir(&format!("preflight_{label}"))?;
         let cargo = directory.join("cargo");
-        std::fs::write(
+        write_executable(
             &cargo,
-            format!(
+            &format!(
                 r#"#!/bin/sh
 for last; do :; done
 case "$last" in
@@ -131,9 +126,6 @@ esac
 "#
             ),
         )?;
-        let mut permissions = std::fs::metadata(&cargo)?.permissions();
-        permissions.set_mode(0o755);
-        std::fs::set_permissions(&cargo, permissions)?;
         Ok((directory, cargo))
     }
 
@@ -142,9 +134,7 @@ esac
         answers: &str,
         env_rustflags: Option<AmbientRustflags>,
     ) -> Result<(Preflight, Vec<String>)> {
-        let _guard = FAKE_RUSTC
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _guard = lock_fake_rustc();
         let (directory, cargo) = fake_cargo(label, answers)?;
         let cargo = cargo.into_os_string();
         let args = strings(&["build"]);

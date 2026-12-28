@@ -234,9 +234,8 @@ fn check(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::test_support::{strings, FAKE_RUSTC};
+    use crate::test_support::{lock_fake_rustc, strings, temp_dir, write_executable};
     use no_alloc_report::Report;
-    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn run_prints_help_and_version_without_touching_toolchain_or_cargo() {
@@ -275,17 +274,10 @@ mod tests {
         // Also writes executables and runs them, so it shares the lock (see
         // `FAKE_RUSTC`). Other tests mutate the process environment too, but
         // only under that same lock, so none can observe this one's values.
-        let _guard = FAKE_RUSTC
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        let directory = std::env::temp_dir().join(format!(
-            "cargo_no_alloc_orchestration_{}_{}",
-            std::process::id(),
-            line!()
-        ));
-        std::fs::create_dir_all(&directory)?;
+        let _guard = lock_fake_rustc();
+        let directory = temp_dir("orchestration")?;
         let fake_rustc = directory.join("rustc");
-        std::fs::write(
+        write_executable(
             &fake_rustc,
             // `run` now checks `-vV` (verify_pinned_toolchain) before it
             // ever reaches the `--print host-tuple`/`--print sysroot` calls
@@ -299,7 +291,7 @@ mod tests {
         // used and which blanked) is asserted on rather than assumed. Only
         // variables that are set show up in `env.log`; an empty one prints as
         // `NAME=`.
-        std::fs::write(
+        write_executable(
             &fake_cargo,
             r#"#!/bin/sh
 if [ "$1" = metadata ]; then printf '{"packages":[],"workspace_members":[],"target_directory":"%s/target"}\n' "$(pwd -P)"; exit 0; fi
@@ -312,11 +304,6 @@ printf '%s\n' '{"report":{"roots":[]},"matched_root_specs":["fake::root"]}' > "$
 if [ "$FAKE_CARGO_FAIL" = 1 ]; then exit 1; fi
 "#,
         )?;
-        for executable in [&fake_rustc, &fake_cargo] {
-            let mut permissions = std::fs::metadata(executable)?.permissions();
-            permissions.set_mode(0o755);
-            std::fs::set_permissions(executable, permissions)?;
-        }
 
         let original_directory = std::env::current_dir()?;
         let variables = [
@@ -541,9 +528,7 @@ if [ "$FAKE_CARGO_FAIL" = 1 ]; then exit 1; fi
 
     #[test]
     fn run_refuses_a_custom_rustc_before_running_anything() -> Result<()> {
-        let _guard = FAKE_RUSTC
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _guard = lock_fake_rustc();
         for variable in ["RUSTC", "CARGO_BUILD_RUSTC"] {
             let (result, report) = run_refused(
                 variable,
@@ -571,9 +556,7 @@ if [ "$FAKE_CARGO_FAIL" = 1 ]; then exit 1; fi
     #[test]
     fn run_refuses_non_utf8_rustflags_and_records_it() -> Result<()> {
         use std::os::unix::ffi::OsStringExt;
-        let _guard = FAKE_RUSTC
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let _guard = lock_fake_rustc();
         let (result, report) = run_refused(
             "non_utf8_flags",
             &[(
@@ -599,10 +582,7 @@ if [ "$FAKE_CARGO_FAIL" = 1 ]; then exit 1; fi
     /// outcome together with the report left on disk. The caller must hold
     /// `FAKE_RUSTC`: the environment and cwd are process-wide.
     fn run_refused(label: &str, env: &[(&str, OsString)]) -> Result<(Outcome, Report)> {
-        let directory = std::env::temp_dir().join(format!(
-            "cargo_no_alloc_refused_{}_{label}",
-            std::process::id()
-        ));
+        let directory = temp_dir(&format!("refused_{label}"))?;
         std::fs::create_dir_all(directory.join("target/no-alloc"))?;
         std::fs::create_dir_all(directory.join("src"))?;
         // The real `cargo metadata` locates the report, so the directory
